@@ -2,7 +2,7 @@
   <img src="brand/header.svg" width="100%" alt="UnoOne Power by InBharat AI — private, model-agnostic personal AI for Windows">
 </p>
 
-<h1 align="center">Your AI. Your hardware. Your memory.</h1>
+<h1 align="center">AI That Adapts To The Hardware You Already Own.</h1>
 
 <p align="center">
   <strong>A model-agnostic, hardware-adaptive personal AI workspace for Windows.</strong><br>
