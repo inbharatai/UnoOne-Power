@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.1"><strong>Download for Windows x64</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.2"><strong>Download for Windows x64</strong></a> &nbsp; · &nbsp;
   <a href="docs/START.md">First local chat</a> &nbsp; · &nbsp;
   <a href="https://github.com/inbharatai/UnoOne-Power/wiki">Wiki</a> &nbsp; · &nbsp;
   <a href="docs/BUILD.md">Build from source</a> &nbsp; · &nbsp;
@@ -20,7 +20,7 @@
 **UnoOne Power** is a Windows desktop assistant from [InBharat AI](https://www.inbharat.ai). Run a language model on your PC, bring your own cloud provider, or start locally and review a request for cloud help. Keep your working material in a local vault and choose which files the assistant can use.
 
 > [!IMPORTANT]
-> **Public beta · Windows x64 · unsigned.** The ZIP includes the desktop application and a setup guide. For local chat, install the verified CPU runtime from inside Power and add a separate GGUF model. For cloud use, bring your own key. Review the [beta limitations and known test failures](docs/STATUS.md) before relying on a workflow.
+> **Public beta · Windows x64 · unsigned.** The ZIP includes the desktop application and a setup guide. SmartDeploy checks this PC, recommends a Gemma model and installs your selection. Models download separately after you choose. Bring your own key for cloud use. See [beta coverage and test results](docs/STATUS.md).
 
 ![UnoOne Power chat with prompt suggestions, attachment controls and the local runtime indicator](docs/assets/chat.png)
 
@@ -28,10 +28,12 @@
 
 ## Get a first answer
 
-1. **[Download the Windows ZIP and checksum](https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.1).** [Verify](docs/START.md) the ZIP, extract it and open `UnoOne-Power.exe`. Create a local vault.
-2. **Install the CPU runtime.** In Model Manager, open **Local models** and choose **Install or verify CPU runtime**. This checks a local archive or downloads approximately 25 MB from GitHub.
-3. **Add a chat model.** Under **Available Models**, add the path to your GGUF. The [walkthrough](docs/START.md) includes a specific 3.11 GB model, its checksum and offline setup. Choose the model and select **Load Model**.
+1. **[Download the Windows ZIP and checksum](https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.2).** [Verify](docs/START.md) the ZIP, extract it and open `UnoOne-Power.exe`. Create a local vault.
+2. **Choose Set up a local model** or open **Model → Local models**. SmartDeploy checks memory and disk space. Choose **Gemma 4 E4B** for a lighter setup, **Gemma 4 12B** for a larger model, or both. The combined download is about 13.81 GB plus the runtime.
+3. **Select Install and load.** Power verifies the CPU runtime, model and matching vision file. It starts one model at a time. Prefer a file you already own? [Copy a local GGUF into Power or link it in place](docs/START.md).
 4. **Ask a question.** With Local selected, try *“What is 17 plus 25? Give only the two digits.”* Then try summarizing a paragraph from a disposable note.
+
+**Want it ready when you return?** Choose *Unlock with Windows* for this vault only on a trusted Windows account. Select *Load and use at startup* for the local model. You can change either preference independently.
 
 [Full installation and recovery guide](docs/START.md) · [What works in this beta](docs/STATUS.md) · [Android companion](https://github.com/inbharatai/UnoOne-Mobile)
 
@@ -43,14 +45,16 @@
 | **Hybrid** | Start locally and review any proposed provider handoff | Ask a harder question and inspect what would leave the device. |
 | **Cloud** | Your configured provider using your credentials | Try a provider model with a short, non-sensitive prompt. |
 
-Open **Providers & routing** to review the selected route. A provider can receive the content you authorize and may charge for requests. Local inference, downloading software and using a network tool are separate operations. Review the destination and scope before approving an action.
+Open **Model → Providers & routing** to connect Sarvam, OpenRouter or Ollama Cloud using your own key and review the selected route. A provider can receive the content you authorize and may charge for requests. Local inference, downloading software and using a network tool are separate operations. Review the destination and scope before approving an action.
 
 ## Inside Power
+
+[Follow a request through the Harness](docs/CAPABILITIES.md) and try a small two-order task. The guide connects each step to the code, from model routing to tool approvals and task records.
 
 | Component | What it does | Explore |
 | --- | --- | --- |
 | SmartCore | Estimates what the hardware can run | [Runtime selection](packages/runtime-select) |
-| SmartDeploy | Lists models and checks whether they fit | [Model Manager](apps/desktop/src/src/components/ModelManager.tsx) |
+| SmartDeploy | Recommends, verifies and loads your choice of local models | [Model Manager](apps/desktop/src/src/components/ModelManager.tsx) |
 | SmartBridge | Connects routing choices to the native host | [Desktop source](apps/desktop/src-tauri/src) |
 | Vault | Stores encrypted local records | [Vault core](packages/vault-core) |
 | Universal Harness | Applies the tool and permission boundary | [Harness adapter](packages/pai-harness-adapter) |

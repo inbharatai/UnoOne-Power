@@ -27,14 +27,15 @@ python -m unittest discover -s scripts/ci -p "test*.py"
 npm --prefix apps/desktop/src test
 cargo build --locked -p unoone-smartvm-runtime --bin unoone-smartvm-worker
 cargo test --locked --workspace --no-fail-fast -- --test-threads=3
+cargo test --manifest-path vendor/inbharat-harness/Cargo.toml --locked --workspace --no-fail-fast -- --test-threads=2
 ```
 
-The [Windows workflow](../.github/workflows/desktop-ci.yml) checks contracts, production UI builds, current UI tests and workspace metadata on pushes and pull requests. A manual dispatch also builds the Windows SmartVM worker and runs the native suite. Build the worker first so the isolation tests can find its executable. Some tests are platform-specific. The standalone mounted tests use temporary directories, locked jsdom and mock IPC.
+The [Windows workflow](../.github/workflows/desktop-ci.yml) checks contracts, production UI builds, current UI tests, the standalone Harness suite and workspace metadata on pushes and pull requests. A manual dispatch also builds the Windows SmartVM worker and runs the native suite. Build the worker first so the isolation tests can find its executable. Some tests are platform-specific. The standalone mounted tests use temporary directories, locked jsdom and mock IPC.
 
-To examine the older, separately tracked UI suite, run the following in `apps/desktop/src`. See [STATUS.md](STATUS.md) for known failures.
+The normal test command includes all six mounted UI suites. To run those separately from `apps/desktop/src` use
 
 ```powershell
-$cases = (Get-ChildItem tests/known-drift/*.test.mjs).FullName
+$cases = (Get-ChildItem tests/mounted/*.test.mjs).FullName
 node run-frontend-tests.mjs @cases
 ```
 
@@ -47,6 +48,29 @@ $env:UNOONE_TEST_CPU_ZIP = (Resolve-Path .\llama-b13171-bin-win-cpu-x64.zip).Pat
 $env:UNOONE_TEST_GGUF = (Resolve-Path .\gemma-4-E2B-it-Q4_K_M.gguf).Path
 $env:UNOONE_TEST_GGUF_SHA256 = '740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8'
 cargo test --locked -p unoone-power cpu_setup::tests -- --include-ignored --test-threads=1
+```
+
+### Exercise the vision and startup paths
+
+Put the exact E4B weights and matching projector from the [first-chat guide](START.md) together in a folder. Run this after setting the CPU ZIP path above. The test imports the pair into temporary private storage, verifies the digests and the startup selection, then asks the local server for an arithmetic result and the color of a generated blue square. Leave extra space for the copy. Set `$env:UNOONE_TEST_COPY = $null` to test a linked pair instead.
+
+```powershell
+$env:UNOONE_TEST_GGUF = (Resolve-Path .\gemma-4-E4B-it-Q4_K_M.gguf).Path
+$env:UNOONE_TEST_GGUF_SHA256 = '85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87'
+$env:UNOONE_TEST_VISION_SHA256 = 'ee01cba03fd9c71ea2ea722225d24a84f72e7197714367e550ef705ef8851bc6'
+$env:UNOONE_TEST_COPY = '1'
+cargo test --locked -p unoone-power cpu_setup::tests::local_answer -- --ignored --nocapture
+$env:UNOONE_TEST_COPY = $null
+$env:UNOONE_TEST_VISION_SHA256 = $null
+```
+
+## SmartDeploy download test
+
+The opt-in native test downloads **13.81 GB** when its fixture location is empty. Use a suitable connection. It creates a separate private test folder, verifies each file and checks model registration and projector discovery. For an offline run, place all four pinned files under `SmartDeploy/e4b` and `SmartDeploy/12b` in the fixture directory first. See [the installer pins](../apps/desktop/src-tauri/src/cpu_setup/gemma.rs).
+
+```powershell
+$env:UNOONE_TEST_DEPLOY_ROOT = Join-Path $env:TEMP 'power-model-fixtures'
+cargo test --locked -p unoone-power cpu_setup::gemma::tests::real_gemma_pair -- --ignored --nocapture
 ```
 
 ## Where to change things

@@ -1,15 +1,15 @@
 # Your first local answer
 
-[Download Windows x64](https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.1) · [Known limits](STATUS.md) · [Get help](https://github.com/inbharatai/UnoOne-Power/issues/new/choose)
+[Download Windows x64](https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.2) · [Known limits](STATUS.md) · [Get help](https://github.com/inbharatai/UnoOne-Power/issues/new/choose)
 
 Use a current Windows x64 PC with [Microsoft Edge WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/). Free memory and disk requirements vary with your chosen model. Start with a small model, close memory-intensive applications and use a local folder that you control.
 
 ## 1 · Verify and open the beta
 
-Get **UnoOne-Power-0.1.0-beta.1-windows-x64.zip** and **SHA256SUMS.txt** from the same release. In the download folder open PowerShell and run
+Get **UnoOne-Power-0.1.0-beta.2-windows-x64.zip** and **SHA256SUMS.txt** from the same release. In the download folder open PowerShell and run
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\UnoOne-Power-0.1.0-beta.1-windows-x64.zip
+Get-FileHash -Algorithm SHA256 .\UnoOne-Power-0.1.0-beta.2-windows-x64.zip
 Get-Content .\SHA256SUMS.txt
 ```
 
@@ -17,7 +17,49 @@ Compare all 64 characters for the ZIP, ignoring letter case. Discard a mismatch.
 
 Choose **Extract All** and run **UnoOne-Power.exe** from the extracted directory. Create a local vault, choose a strong passphrase and store it securely. The application uses your Windows profile. You do not need a cloud key for local chat.
 
-## 2 · Get a text model
+## 2 · Let SmartDeploy check this PC
+
+Choose **Set up a local model** or **Model → Local models**. Before the first model starts, Power can show **Running in limited mode**. You can still install a local model or set up a provider. Power measures total and available memory and free space on the installation volume. The recommendation favors 12B when it fits comfortably and E4B on a smaller or busier machine. The device check runs locally. The final load also checks current resources and model metadata.
+
+| Choose | Memory floor | Download with vision file | Best first use |
+| --- | ---: | ---: | --- |
+| [Gemma 4 E4B](https://huggingface.co/google/gemma-4-E4B-it) | 8 GiB | 5.97 GB | Short questions and everyday writing |
+| [Gemma 4 12B](https://huggingface.co/google/gemma-4-12B-it) | 16 GiB | 7.84 GB | Larger local model on a roomier PC |
+| Both | 16 GiB | 13.81 GB | Keep both installed and switch between them |
+
+Leave at least 1 GiB free beyond the requested files. These figures are screening thresholds. Close memory-intensive programs if loading fails. Select **Check this PC again** to update the recommendation. Without enough memory you can still use a smaller compatible GGUF or your own provider.
+
+1. Check one or both models and review the download size. Review the upstream model cards and license information before downloading.
+2. Choose **Install**. Power checks the llama.cpp archive next to the app or fetches it from GitHub (25.74 MB). It retrieves the model and projector from Hugging Face and verifies their exact lengths and SHA-256 digests before registering the pair.
+3. Keep Power open and in the foreground during setup. An unattended or explicit lock interrupts transfer. Use **Cancel setup** to stop. To resume after a lost connection or vault lock, select the same model again. Power rechecks the saved partial file. Cancelling discards the unfinished transfer. Previously completed models remain available.
+4. Check which model actually started. To switch, choose the other installed model and select **Switch model**. An installed file alone does not indicate readiness.
+
+<details><summary>Exact download sources and SHA-256</summary>
+
+| File | SHA-256 |
+| --- | --- |
+| [gemma-4-E4B-it-Q4_K_M.gguf](https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/bfc15c382204943c3a8fff0c750b94ae2364d7a3/gemma-4-E4B-it-Q4_K_M.gguf) | `85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87` |
+| [mmproj-BF16.gguf](https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/bfc15c382204943c3a8fff0c750b94ae2364d7a3/mmproj-BF16.gguf) | `ee01cba03fd9c71ea2ea722225d24a84f72e7197714367e550ef705ef8851bc6` |
+| [gemma-4-12B-it-Q4_K_M.gguf](https://huggingface.co/bartowski/gemma-4-12B-it-GGUF/resolve/616ec4c40ea22ac4430d1bc456752bf99d87f41a/gemma-4-12B-it-Q4_K_M.gguf) | `d333b368be6cd655563fce18aede26027e208fdb13816d35eb06983ce054044b` |
+| [mmproj-gemma-4-12B-it-BF16.gguf](https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF/resolve/a29b2a6b584a5bdcb672ccdcda99ea9faeacc51a/mmproj-gemma-4-12B-it-BF16.gguf) | `9b1edfa05b634728ca4bfd60b4e6b278e95166c078fa54ae4fa83e680112fd1d` |
+
+These fixed downloads use the user-model path. They do not activate the separate publisher-managed chat and private search bundle.
+
+</details>
+
+## 3 · Choose what happens next time
+
+**Open this vault with Windows.** Opt in at password sign-in or after saving your recovery words. In an existing unlocked vault, open **Settings → Security → Unlock with Windows**, confirm your current password in the app and choose **Enable one-click open**. Anyone using that signed-in Windows account can open the vault. Keep your password and recovery words safe. Manual lock and Windows lock still require an explicit unlock.
+
+**Start a model after unlock.** Select the startup option while installing, or choose **Load and use at startup** for an available user model. Power stores the preference only after the requested model has started. A fallback cannot replace your chosen preference. Turn it off in Model Manager. Each vault has its own preferences. If a model is both linked and installed, you may see two entries with the same file name. Check the **Running** label and use **Check Health** to see which file is serving chat.
+
+## 4 · Try a local answer or connect a provider
+
+With **Local** selected, open Chat and ask *What is 17 plus 25? Give only the two digits.* Check the reply against **42**. Try a disposable note next. To continue a specific thread after a restart, select it under **Past Chats**. Power can restore recent context for display while saving a new request as a separate thread. Local inference can run offline after setup.
+
+For an optional provider, choose **Use my own API key** or **Providers & routing**. Select a provider, use the native key prompt, refresh the list and choose a model. Review the route, permissions and spending settings before saving. Provider calls can send information off-device and incur charges. Keep API keys out of chat and bug reports.
+
+## Already have a GGUF or working offline?
 
 If you have a compatible chat GGUF, keep it in a stable folder. Otherwise, see the [Gemma 4 E2B Q4_K_M file on Hugging Face](https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/blob/main/gemma-4-E2B-it-Q4_K_M.gguf). Read the model terms. Download the **3.11 GB** file only if they suit your use. A projector, embedding model or adapter alone cannot answer chat questions.
 
@@ -29,9 +71,7 @@ The SHA-256 of the file used for testing is
 
 Check yours with `Get-FileHash -Algorithm SHA256 .\gemma-4-E2B-it-Q4_K_M.gguf`. If it differs, confirm the upstream version and checksum before using it.
 
-## 3 · Set up the CPU runtime
-
-Open **Model Manager → Local models** in the unlocked local vault. Select **Install or verify CPU runtime**. Power looks next to the EXE for `llama-b13171-bin-win-cpu-x64.zip`. If absent, setup downloads that archive from GitHub over HTTPS. It checks the expected byte count and SHA-256 before extracting the required files. Keep the vault open until it confirms installation.
+Open **Model Manager → Local models** in the unlocked local vault. Expand **Already have a GGUF?** and select **Install or verify CPU runtime**. Power looks next to the EXE for `llama-b13171-bin-win-cpu-x64.zip`. If absent, setup downloads that archive from GitHub over HTTPS. It checks the expected byte count and SHA-256 before extracting the required files. Keep the vault open until it confirms installation.
 
 For an offline PC, transfer the [original runtime ZIP](https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cpu-x64.zip) and the model from a trusted connected machine. Keep the runtime ZIP intact beside the EXE and click the same button. Neither file needs to be uploaded to InBharat.
 
@@ -45,12 +85,11 @@ On a checksum error, discard the damaged download and retry. On a conflict with 
 
 </details>
 
-## 4 · Register, load and ask
+Open **Available Models → Add a local model**. Enter the complete path to your chat GGUF or its folder without quotes. On a local Windows installation, **Copy models and vision files into Power’s private storage** starts checked. Choose **Add model**, wait for verification, confirm the selected model and choose **Load Model**.
 
-1. Under **Available Models → Add a local model**, enter the complete path to the GGUF in **Local model path** without surrounding quotes. Choose the add action. Power remembers the location, so moving the file breaks the reference.
-2. Select the chat model. Choose CPU for this package. Use **Load Model**. Allow time for verification and the first load. If an optional managed download asks for publisher approval, use the file path workflow above.
-3. Start a chat with **Local** selected. Try *What is 17 plus 25? Give only the two digits.* Check the response and the routing indicator. For a practical second test, ask Power to explain a paragraph of non-sensitive text.
-4. To test offline operation, disconnect only after installation and loading. Start a new chat and ask a different question.
+* **Copy** imports the selected GGUF or the models in the selected folder and discovered vision files. Choose a single model if you want to limit disk use. The original files stay in place. Power checks the saved bytes and registers the copy. The two exact catalog pairs use their normal SmartDeploy locations. Keep at least 1 GiB free beyond the copy.
+* **Link** by unchecking Copy. The original files must stay available at their registered paths. A vision file must be a discovered candidate beside the model. With several candidates, explicitly choose the right projector or use text-only.
+* The private model folder is inside this Windows installation. The GGUF files are separate from encrypted vault records. Protect the files and keep a source copy independently of your vault backup.
 
 ## If something goes wrong
 
@@ -59,8 +98,10 @@ On a checksum error, discard the damaged download and retry. On a conflict with 
 | No window | Confirm the full ZIP was extracted, WebView2 is available and your system allows unsigned programs. |
 | Installer cannot download | Check connectivity or use the offline ZIP. Verify the file name and checksum. |
 | No model appears | Select the actual chat GGUF and refresh. Keep the file in place. |
+| A projector is rejected | Use the matching vision file beside the model. Re-add a moved pair from its new folder. For text chat only, choose **Text-only / no projector**. Never rename an unrelated file to force a match. |
+| Copy needs more space | Use one GGUF at a time, free space, or uncheck Copy to link the original pair. |
 | Insufficient memory | Reduce context, close other programs, or use a smaller model. Respect device checks. |
 | No cloud response | Check the active route, provider, model ID and any provider spending limits. Keep your key private. |
 | Model or tool marked unavailable | Check [what the beta includes](STATUS.md). A managed, training, speech or search runtime may require additional assets. |
 
-When updating, exit Power completely, extract the new version into a separate folder and retain your previous installation and a protected backup. Removing the executable folder leaves profile data on the PC.
+Closing the main window while the vault is unlocked sends Power to the Windows tray. To exit completely, open Power, choose **Lock**, then close the locked window. When updating, exit Power completely, extract the new version into a separate folder and retain your previous installation and a protected backup. Removing the executable folder leaves profile data on the PC.
