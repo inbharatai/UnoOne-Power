@@ -42,6 +42,9 @@ It is designed around a simple distinction: **a model supplies intelligence; Uno
 - **Keep your AI's working memory.** Conversations, evidence, preferences, verified skills and task records live separately from the serving model in the local encrypted vault.
 - **Go beyond chat.** The Universal Harness connects model reasoning to permission-scoped tools and verifiable task execution.
 - **Learn under your control.** The Private Learning Engine separates retrieval, corrections, skills, training consent, adapter evaluation and activation.
+- **Maintain control of your AI state.** PAI separates personal identity and records from model weights, with explicit portability and peer-exchange paths.
+
+**Explore the engineering:** [Hardware and deployment](#smartdeploy) · [CPU/GPU/MoE](#smartcore) · [Local–cloud intelligence](#smartbridge) · [Memory & skills](#memory-knowledge-and-skills-that-survive-model-changes) · [SILT learning](#private-learning-engine--silt-lora-and-qlora) · [Verified actions](#universal-harness--from-answers-to-verified-actions) · [PAI portability](#pai--portable-personal-ai) · [Full innovation map](#the-innovation-map)
 
 ## Get started
 
@@ -63,18 +66,7 @@ It is designed around a simple distinction: **a model supplies intelligence; Uno
 
 **The deployment, admission and model-lifecycle engine.** SmartDeploy decides whether a requested model can run on the current machine, acquires or registers the artifacts, verifies their identity, then initiates the admitted runtime configuration. It does not assume that one model family or one GPU fits every user.
 
-```mermaid
-flowchart TD
-    A["Choose a compatible GGUF<br/>Own file or recommended download"] --> I["Inspect artifact<br/>Architecture · size · context · expert count"]
-    H["Measure device<br/>RAM · VRAM · CPU · disk · commit headroom"] --> F["Evaluate model fit"]
-    I --> F
-    F -->|Fits| V["Verify runtime, weights and optional projector"]
-    F -->|Adjustable| R["Try smaller context / supported quantized cache"]
-    R --> F
-    F -->|Cannot fit| X["Explain refusal or choose a smaller model"]
-    V --> L["Load model · verify serving identity"]
-    L --> M["Ready · optional saved startup preference"]
-```
+![SmartDeploy device probe and compatibility-aware model admission flow](docs/assets/architecture/smartdeploy.svg)
 
 **How it works**
 
@@ -82,7 +74,7 @@ flowchart TD
 2. **Register your model.** Accept a compatible local chat GGUF file or folder, either by copying it into private storage or by linking its existing path. The guided Gemma downloads are optional starter choices; arbitrary compatible names enter the generic admission path.
 3. **Calculate real memory needs.** Account for weights, projector, KV cache, runtime reserve and current allocation headroom. Model metadata, not a hard-coded parameter-count label, helps determine the feasible configuration.
 4. **Admit, adjust or refuse.** Try an appropriate context/cache fallback when possible. If the artifact and required working state cannot fit, report the reason rather than pretending the model can run.
-5. **Manage the lifecycle.** Verify the bytes, start the actual compatible backend, check serving identity, switch or unload models, and save a startup preference only after a successful launch. Managed downloads support integrity checks and recovery of interrupted transfers.
+5. **Manage the lifecycle.** Verify the bytes, start the actual compatible backend, check serving identity, switch or unload models, and save a startup preference only after a successful launch. Managed downloads support integrity checks and recovery of interrupted transfers. Installed models and the active serving model are separate states; a failed switch does not silently claim the new model is ready.
 
 [Model Manager](apps/desktop/src/src/components/ModelManager.tsx) · [Device probe](apps/desktop/src-tauri/src/provisioning_probe.rs) · [Model admission](packages/model-admission) · [Measured resource checks](apps/desktop/src-tauri/src/provisioning.rs)
 
@@ -90,18 +82,7 @@ flowchart TD
 
 **The hardware-adaptive inference and runtime-selection architecture.** SmartCore is designed to make the most of the CPU, system RAM and supported GPU resources a user already owns. Together with UnoOne's native model launcher and model admission policy, it controls execution placement, context sizing, runtime configuration and optimization selection on top of the upstream [llama.cpp](https://github.com/ggml-org/llama.cpp) inference engine.
 
-```mermaid
-flowchart TD
-    M["Admitted dense or MoE GGUF"] --> SC["SmartCore<br/>Runtime and placement selection"]
-    SC -->|CPU selected or no compatible GPU runtime| CPU["CPU-only<br/>Weights and compute in system RAM"]
-    SC -->|Compatible GPU runtime| HY["CPU–GPU execution"]
-    HY --> RAM["System RAM / CPU<br/>CPU-resident layers · MoE experts"]
-    HY --> GPU["GPU / VRAM<br/>Selected GPU layers · compatible attention/KV"]
-    CPU --> CT["Adaptive context and KV-cache configuration"]
-    RAM --> CT
-    GPU --> CT
-    CT --> O["Local inference output"]
-```
+![SmartCore CPU and GPU placement, MoE experts and adaptive context](docs/assets/architecture/smartcore.svg)
 
 *Illustrative execution paths. Actual layer, attention and cache placement follows the installed backend, available resources and selected configuration.*
 
@@ -113,7 +94,8 @@ flowchart TD
 - **Adaptive context:** derive the trained context ceiling from the artifact and adjust the requested context based on measured memory capacity.
 - **KV-cache optimization:** use `q8_0` or `q4_0` cache formats and compatible flash-attention settings to reduce memory pressure.
 - **Verified speculative decoding:** prompt-lookup speculation and compatible draft-model decoding, with proposals verified by the serving model.
-- **CPU instruction-aware selection:** CPU ISA detection, calibration and packed-kernel qualification logic are included. The public launcher retains the stock verified path rather than enabling unqualified kernel variants.
+- **CPU instruction-aware selection:** CPU ISA detection, calibration, bounded packed-weight accounting and kernel qualification logic are included. Optimized kernel admission is tied to model/runtime identity and eligibility; the public launcher retains the stock verified path rather than enabling unqualified variants.
+- **Load, unload and switch:** the native server lifecycle frees or reassigns inference resources on unload/switch, independently of the persistent workspace. Linked model storage avoids unnecessary weight copies; weights on disk are not a substitute for working RAM/VRAM.
 
 ### Making larger MoE and dense models practical on constrained hardware
 
@@ -129,19 +111,7 @@ The [desktop model policy](apps/desktop/src-tauri/src/desktop_model_policy.rs) r
 
 **The universal local–cloud AI adapter and intelligent routing engine.** SmartBridge connects the local inference runtime and compatible cloud providers to the same UnoOne workspace, without transferring ownership of the user's memory, tools or permissions to a model provider.
 
-```mermaid
-flowchart TD
-    U["User request + selected routing mode"] --> R["SmartBridge<br/>Task intent · capability · context · provider eligibility"]
-    R -->|Local / adequate local path| L["Local model"]
-    R -->|Eligible cloud assistance| G["Check vault authorization<br/>Provider scope · exact payload · request limits"]
-    G -->|Approved within policy| C["Configured cloud provider<br/>Sarvam · OpenRouter · Ollama Cloud"]
-    G -->|Missing, denied or changed| H["Hold or refuse cloud handoff"]
-    C -->|Direct answer| A["Deliver response"]
-    C -->|Optional advisory plan| L
-    L --> A
-    L --> T["Universal Harness<br/>Permission-scoped tools and verified execution"]
-    T --> A
-```
+![SmartBridge local-first routing and scoped cloud handoff](docs/assets/architecture/smartbridge.svg)
 
 ### Three execution modes
 
@@ -164,38 +134,25 @@ flowchart TD
 
 ## Memory, knowledge and skills that survive model changes
 
-```mermaid
-flowchart TD
-    M1["Local model A"] <--> H["UnoOne workspace"]
-    M2["Compatible model B or cloud provider"] <-->|"Only authorized request context"| H
-    H <--> V["Encrypted persistent vault<br/>Conversations · Knowledge · Skills · Task records"]
-    V --> R["Bounded, permission-aware retrieval"]
-    R --> H
-```
+![Persistent vault, workspace and compatible model switching](docs/assets/architecture/memory-skills.svg)
 
 - **Persistent Memory:** encrypted conversation history and task records, including local search over saved questions and replies. Semantic memory derives embeddings from conversation content, not a chat model's hidden state, and stores them encrypted.
 - **Knowledge Engine:** document and source ingestion, evidence-backed retrieval, verification and indexed knowledge. Additional embedding/search assets may be required.
 - **Persistent Skills Engine:** create, import, verify, reuse, export and revoke versioned procedures. The starter library includes **24 model-neutral core skills** covering research, documents, code, browser and desktop workflows, form filling, memory recall and task continuity.
 - **Personalization:** store reviewed corrections, preferences and procedures independently of the current model.
 - **Context offloading:** large tool results can be stored as encrypted records and retrieved in bounded chunks, reducing the need to reinsert entire outputs into the prompt.
+- **Model-independent continuity:** the host distinguishes a fresh request from a follow-up, retrieves relevant prior turns, and retains an active task's original user goal across interruptions or model changes. Completion is tied to the host's task-specific verifier.
+- **Progressive skill reuse:** learned procedures move through a proposed → verified → revoked lifecycle; verification binds structural checks and explicit human attestation to the exact procedure. Skill instructions are not executable authority.
 
 Saved history is not an unlimited active context window. Recall depends on retrieval, the serving model and its context budget; only selected information is passed to an inference request.
 
-[Memory](apps/desktop/src-tauri/src/semantic_memory.rs) · [Knowledge retrieval](packages/pai-harness-adapter/src/knowledge_retrieval.rs) · [Skills engine](apps/desktop/src-tauri/src/learning_skills.rs) · [Core skills](apps/desktop/src-tauri/skills/core) · [Context offloading](apps/desktop/src-tauri/src/tool_result_offload.rs)
+[Memory](apps/desktop/src-tauri/src/semantic_memory.rs) · [Knowledge retrieval](packages/pai-harness-adapter/src/knowledge_retrieval.rs) · [Skills engine](apps/desktop/src-tauri/src/learning_skills.rs) · [Core skills](apps/desktop/src-tauri/skills/core) · [Context offloading](apps/desktop/src-tauri/src/tool_result_offload.rs) · [Conversation continuity](apps/desktop/src-tauri/src/continuity.rs) · [Active task ledger](apps/desktop/src-tauri/src/active_task.rs)
 
 ## Private Learning Engine — SILT, LoRA and QLoRA
 
 SILT is InBharat AI's research architecture for evidence-gated capability transfer. UnoOne's implemented Private Learning Engine applies consent, provenance, evaluation and controlled adapter registration to local learning. UnoOne separates learning about the user from changing model capability. Saving a conversation or indexing a document does not automatically turn it into training data.
 
-```mermaid
-flowchart TD
-    D["Approved corrections · verified skills · permitted sources"] --> C["Consent + dataset preparation"]
-    C --> T["Hardware / runtime admission + QLoRA"]
-    T --> A["Convert candidate adapter to GGUF LoRA"]
-    A --> E{"Compare against base model<br/>Evaluation and safety gates"}
-    E -->|Pass| R["Register compatible adapter"]
-    E -->|Fail or cancelled| X["Reject: no activation"]
-```
+![SILT consent, QLoRA, evaluation and adapter activation gates](docs/assets/architecture/silt.svg)
 
 1. Capture user corrections, verified procedures or explicitly permitted source material.
 2. Prepare a provenance-linked training dataset, with deduplication, sensitive-data filtering and separated evaluation groups.
@@ -204,9 +161,11 @@ flowchart TD
 5. Evaluate the candidate against its base model using the same conditions and deterministic checks.
 6. Register and activate the adapter only after the required evaluation gates pass. Rejected or cancelled jobs do not become registered adapters.
 
+The learning system also includes an authorized-source inbox with revisions, exact duplicate rejection and near-duplicate review when embeddings are available; a separate corrections/preferences lane; and an overfit tripwire that flags collapsed training loss. Held-out evaluation and leak/injection checks are distinct from training loss. A lower loss is not proof of privacy or a better personal model.
+
 The current enabled training backend is local **CUDA QLoRA**. Compatible base weights, the verified training worker, validation assets, eligible hardware and explicit consent must be provisioned separately.
 
-[Training orchestrator](apps/desktop/src-tauri/src/training_job.rs) · [Dataset preparation](apps/desktop/src-tauri/src/learning_dataset.rs) · [Training backends](apps/desktop/src-tauri/src/training_backends.rs) · [Evaluation](apps/desktop/src-tauri/src/training_eval.rs)
+[Training orchestrator](apps/desktop/src-tauri/src/training_job.rs) · [Dataset preparation](apps/desktop/src-tauri/src/learning_dataset.rs) · [Training backends](apps/desktop/src-tauri/src/training_backends.rs) · [Evaluation](apps/desktop/src-tauri/src/training_eval.rs) · [Learning inbox](apps/desktop/src-tauri/src/learning_inbox.rs) · [Overfit tripwire](apps/desktop/src-tauri/src/training_tripwire.rs)
 
 ## Universal Harness — from answers to verified actions
 
@@ -216,37 +175,65 @@ UnoOne connects model inference to a native execution and authority layer. Its a
 - **Bound authority:** typed tool contracts, explicit grants, scoped approvals and policy checks control consequential actions.
 - **Verify results:** check actual outcomes and record task receipts; a model response alone is not proof of completion.
 - **Continue work:** encrypted task checkpoints and ledgers support recovery and reconciliation after interruption, rather than blindly repeating uncertain actions.
+- **Specialist agents:** compose scoped sub-agents and save named reusable agent contracts. The persistent registry validates audited tool IDs at saving and spawning; an agent cannot grant itself new capabilities.
 - **SmartVM:** bounded WASI guest execution through a separate verified worker and controller. It is not a general-purpose Windows virtual machine or full host sandbox.
+- **Multimodal and desktop workflows:** supported model/projector vision, local OCR, file/document handling, browser and permission-scoped Windows desktop operations. Voice and other optional assets require separate setup; actual tool access depends on permissions and release policy.
 
 ### SmartVM — bounded guest execution
 
-```mermaid
-flowchart TD
-    H["Universal Harness<br/>Authorized task and tool contract"] --> C["SmartVM controller<br/>Verified worker and manifest"]
-    C --> W["Contained worker<br/>Bounded WASI module execution"]
-    W --> O["Bounded output / failure result"]
-    O --> V["Harness verification and task record"]
-```
+![SmartVM scoped worker execution and verification](docs/assets/architecture/smartvm.svg)
 
 SmartVM separates bounded guest execution from the desktop agent's ordinary host operations. The guest runtime exposes constrained input/output and resource limits, with no implicit filesystem or network capabilities. The host requires the separate verified worker and appropriate containment; SmartVM does not provide arbitrary Windows application virtualization.
 
 Try a small document or form task using disposable data and verify its result. Tool availability depends on policy, model support and required assets. Skills never grant permissions on their own.
 
-[Harness runtime](vendor/inbharat-harness/crates/core) · [Desktop adapter](packages/pai-harness-adapter) · [Task checkpoint](apps/desktop/src-tauri/src/journal08.rs) · [SmartVM controller](packages/smartvm-controller) · [Capabilities guide](docs/CAPABILITIES.md)
+[Harness runtime](vendor/inbharat-harness/crates/core) · [Desktop adapter](packages/pai-harness-adapter) · [Task checkpoint](apps/desktop/src-tauri/src/journal08.rs) · [SmartVM controller](packages/smartvm-controller) · [Capabilities guide](docs/CAPABILITIES.md) · [Persistent agent registry](apps/desktop/src-tauri/src/agent_registry.rs) · [Desktop control](apps/desktop/src-tauri/src/desktop_control.rs) · [Local OCR](apps/desktop/src-tauri/src/portable_ocr.rs)
+
+## PAI — Portable Personal AI
+
+**Personal intelligence belongs to the user, not to the serving model.** PAI is the model-independent architecture underlying UnoOne's portable state, personal agent identity, permissions and task continuity.
+
+![PAI selected peer exchange, local vaults and separate authority](docs/assets/architecture/pai.svg)
+
+- **Portable personal state:** encrypted vault records and interoperable cross-platform record formats separate a person's task history and preferences from a particular GGUF or API. Vault recovery and Windows unlock are separate, explicit paths.
+- **Personal agent identity and causal task ledger:** stable vault-bound identity, versioned task/persona contracts, idempotent mutations and explicit review. Hydrating a remote record does not make it an authorized action or manufacture a verified receipt.
+- **Local peer exchange:** the source implements explicitly approved fingerprint-pinned mutual TLS 1.3 LAN exchange, selected records and a conflict-aware V2 shared ledger. The Power public beta restricts the peer identity, pairing and transfer commands to qualification builds; do not interpret this as automatic device synchronization in the downloadable app.
+- **UnoPack:** owner-controlled portable JSON export with content hashes and read-only comparison of an incoming pack. Excludes protected credentials and device keys. Exports are plaintext and need user-controlled storage; checksums detect corruption, not writer authenticity.
+- **Data Fabric:** a typed, vault-backed source catalog with separate retrieve/train/sync/export purposes, provenance and deletion semantics. Implemented behind an explicit configuration flag, off by default. Access to a source is not permission to train on or export it.
+
+[Vault interoperability](packages/vault-core/tests/cross_platform_vectors.rs) · [Personal-agent runtime](packages/personal-agent-runtime) · [Peer sync](packages/local-peer-sync) · [Power peer boundary](apps/desktop/src-tauri/src/peer_sync.rs) · [UnoPack](apps/desktop/src-tauri/src/unopack_commands.rs) · [Data Fabric](apps/desktop/src-tauri/src/data_fabric.rs)
+
+## Privacy Guardian — authority outside the model
+
+UnoOne makes consequential actions subject to host-owned policy rather than relying on the model to police itself. The Privacy Guardian provides deterministic allow/warn/block decisions over typed native inputs; warnings must be acknowledged for the corresponding action fingerprint, and blocked actions are not unlocked by model instructions. Local risk checks cover suspicious destinations, secrets, untrusted content and high-impact actions; connector egress policies can bound consented hosts, bytes and request ceilings.
+
+The Guardian checks are structural and local, not a promise to identify every threat or a substitute for OS security. Its source includes a pinned synthetic evaluation corpus and native enforcement hooks. [Privacy Guardian contracts and corpus](packages/privacy-guardian) · [Tool contracts](packages/tool-contracts) · [Capability authority](packages/personal-agent-contracts/src/authority.rs)
+
+## The innovation map
+
+The innovation is the **integration of complementary mechanisms at different layers**: inference placement manages compute; memory manages durable state; the Harness owns authority and verification; the learning engine governs changes to model behavior. These are kept separate even when they cooperate on a single task.
+
+| Engineering mechanism | What it contributes |
+| --- | --- |
+| **SmartDeploy — hardware admission** | Metadata-based GGUF registration, live resource checks, verified artifacts, recoverable provisioning and lifecycle control. |
+| **SmartCore — constrained inference** | CPU-only and compatible CPU/GPU split, MoE CPU expert offload, adaptive context, KV-cache quantization, verified speculative decoding and qualification-aware CPU optimization. |
+| **SmartBridge — hybrid intelligence** | Capability-aware local-first routing, provider adapters, scoped payload approvals, spending limits, advisory cloud planning and local continuation. |
+| **Context efficiency** | Encrypted tool-output spillover, bounded retrieval and [adaptive compaction](vendor/inbharat-harness/crates/core/src/innovation/compaction/adaptive_compaction.rs) with typed checkpoints. |
+| **Progressive disclosure & graceful degradation** | [Skills/tools on demand](vendor/inbharat-harness/crates/core/src/innovation/disclosure/progressive_disclosure.rs), [capability-tier limits](vendor/inbharat-harness/crates/core/src/innovation/degradation/graceful_degradation.rs) and safe fallback mechanisms for smaller models. |
+| **Semantic ISA and information-flow controls** | [Typed semantic instructions](vendor/inbharat-harness/crates/core/src/innovation/isa/semantic_isa.rs), dependency and security-context tracking, and [taint/provenance flow rules](vendor/inbharat-harness/crates/core/src/innovation/taint/taint_tracker.rs) in the Harness innovation modules. |
+| **Failure governance & transactions** | [Typed failures, bounded retries and circuit breakers](vendor/inbharat-harness/crates/core/src/innovation/failure/failure_governance.rs); [transaction boundaries and rollback metadata](vendor/inbharat-harness/crates/core/src/innovation/transaction/transaction_boundary.rs) for supported operations. Not all external side effects are reversible. |
+| **Harness-native routing & data flywheel** | [Step-level router state, cost and performance records](vendor/inbharat-harness/crates/core/src/innovation/routing/harness_router.rs) and [structured execution traces](vendor/inbharat-harness/crates/core/src/innovation/flywheel/data_flywheel.rs) for evidence-driven improvement; not unrestricted automatic training. |
+| **Persistent workspace** | Model-independent conversations, verified skills, governed knowledge, user corrections, contextual retrieval, reusable specialist agents and task continuity. |
+| **SILT / Private Learning** | Authorized data staging, provenance, local QLoRA, compatible adapter conversion, independent evaluation and gated activation. |
+| **Universal Harness & SmartVM** | Native tool authority, observation and verified outcomes, recoverable task receipts, optional bounded WASI guest execution. |
+| **PAI, UnoPack & Data Fabric** | User-controlled encrypted personal state, explicit portable exports, selected peer exchange, purpose-scoped data catalog. |
+| **Privacy Guardian** | Host-owned risk checks, fingerprint-bound acknowledgment, scoped egress and untrusted-data handling. |
+
+The [Harness innovation source](vendor/inbharat-harness/crates/core/src/innovation) contains concrete modules for context offload, compaction, disclosure, degradation, semantic instructions, taint tracking, transactions, routing, failure governance and the data flywheel. This is an implementation map, not a claim that every module executes in every default desktop workflow or that each is independently benchmarked. See the [public beta coverage](docs/STATUS.md) and [native architecture guide](docs/CAPABILITIES.md) for the release scope.
 
 ## One workspace, separate intelligence and authority
 
-```mermaid
-flowchart TD
-    U["User · Chat · Files · Tasks"] --> H["Universal Harness<br/>Permissions · Planning · Verification"]
-    H --> B["SmartBridge<br/>Local / Hybrid / Cloud routing"]
-    B --> L["SmartDeploy + SmartCore<br/>Compatible GGUF · Hardware-aware execution"]
-    B --> C["Optional cloud provider<br/>Authorized requests only"]
-    H <--> V["Encrypted Vault<br/>Memory · Knowledge · Skills · Task state"]
-    V --> P["Private Learning Engine<br/>Consent · QLoRA · Evaluation"]
-    P -. "Approved compatible adapter" .-> L
-    H --> T["Scoped native tools / SmartVM worker"]
-```
+![UnoOne architecture separating inference, authority, memory and learning](docs/assets/architecture/architecture.svg)
 
 The local vault uses authenticated encryption (AES-256-GCM for new records), Argon2id password-based key derivation and domain-separated keys. Model files are separate from encrypted vault records; use trusted local storage and protect backups.
 
