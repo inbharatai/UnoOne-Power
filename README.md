@@ -70,7 +70,7 @@ See the private workspace, local models, hardware-aware execution, memory, conte
 
 | Bring your own GGUF | Guided first-time setup |
 | --- | --- |
-| Open **Model → Local models**, expand **Already have a GGUF?**, and install or verify the CPU runtime. Under **Available Models → Add a local model**, select a compatible chat GGUF or a folder. Copy the files into Power's private storage or link them in place. | Open **Set up a local model**. SmartDeploy checks your machine and offers verified downloads of Gemma 4 E4B (5.97 GB) or 12B (7.84 GB), including matching vision files. These are convenient starter choices, **not required models**. |
+| Open **Model → Local models**, expand **Already have a GGUF**, and install or verify the CPU runtime. Under **Available Models → Add a local model**, select a compatible chat GGUF or a folder. Copy the files into Power's private storage or link them in place. | Open **Set up a local model**. SmartDeploy checks your machine and offers verified downloads of Gemma 4 E4B (5.97 GB) or 12B (7.84 GB), including matching vision files. These are convenient starter choices, **not required models**. |
 
 **3. Load and use the model.** Choose **Load Model** (or **Install and load** for the guided setup). Power checks the artifact and available resources before starting it. Select **Local**, ask a question and try working with a disposable test document.
 
