@@ -1,0 +1,35 @@
+# Build products and local tools
+.qlora-reconciliation/
+target/
+node_modules/
+dist/
+*.tsbuildinfo
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/Microsoft/
+__pycache__/
+*.pyc
+.idea/
+.vscode/
+.codex/
+.DS_Store
+# Private state, keys and model/runtime payloads
+.env
+.env.*
+*.key
+*.p12
+*.pfx
+*.pem
+*.log
+*.exe
+*.dll
+*.pdb
+*.msi
+*.zip
+*.gguf
+*.safetensors
+*.sqlite*
+*.db
+VAULT/
+RUNTIMES/
+local-install/
+auth_info*/

@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "profiles": [
+    {
+      "id": "ollama_cloud",
+      "name": "Ollama Cloud",
+      "base_url": "https://ollama.com/v1",
+      "adapter": "ollama",
+      "docs": "https://docs.ollama.com/cloud",
+      "auth": "bearer",
+      "enabled": false,
+      "verification": "unverified",
+      "model_ids": [],
+      "locality": "cloud",
+      "credential_ref": null,
+      "native_base_url": "https://ollama.com/api"
+    },
+    {
+      "id": "openrouter",
+      "name": "OpenRouter",
+      "base_url": "https://openrouter.ai/api/v1",
+      "adapter": "compatible",
+      "docs": "https://openrouter.ai/docs",
+      "auth": "bearer",
+      "enabled": false,
+      "verification": "unverified",
+      "model_ids": [],
+      "locality": "cloud",
+      "credential_ref": null
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "base_url": "https://api.openai.com/v1",
+      "adapter": "compatible",
+      "docs": "https://platform.openai.com/docs",
+      "auth": "bearer",
+      "enabled": false,
+      "verification": "unverified",
+      "model_ids": [],
+      "locality": "cloud",
+      "credential_ref": null
+    },
+    {
+      "id": "anthropic",
+      "name": "Claude",
+      "base_url": "https://api.anthropic.com/v1",
+      "adapter": "anthropic_messages",
+      "docs": "https://docs.anthropic.com",
+      "auth": "x-api-key",
+      "enabled": false,
+      "verification": "unverified",
+      "model_ids": [],
+      "locality": "cloud",
+      "credential_ref": null,
+      "headers": {
+        "anthropic-version": "2023-06-01"
+      }
+    },
+    {
+      "id": "gemini",
+      "name": "Gemini",
+      "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "adapter": "compatible",
+      "docs": "https://ai.google.dev/gemini-api/docs/openai",
+      "auth": "bearer",
+      "enabled": false,
+      "verification": "unverified",
+      "model_ids": [],
+      "locality": "cloud",
+      "credential_ref": null
+    },
+    {
+      "id": "groq",
+      "name": "Groq",
+      "base_url": "https://api.groq.com/openai/v1",
+      "adapter": "compatible",
+      "docs": "https://console.groq.com/docs",
+      "auth": "bearer",
+      "enabled": false,
+      "verification": "unverified",
+      "model_ids": [],
+      "locality": "cloud",
+      "credential_ref": null
+    },
+    {
+      "id": "xai",
+      "name": "Grok",
+      "base_url": "https://api.x.ai/v1",
+      "adapter": "compatible",
+      "docs": "https://docs.x.ai",
+      "auth": "bearer",
+      "enabled": false,
+      "verification": "unverified",
+      "model_ids": [],
+      "locality": "cloud",
+      "credential_ref": null
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral",
+      "base_url": "https://api.mistral.ai/v1",
+      "adapter": "compatible",
+      "docs": "https://docs.mistral.ai",
+      "auth": "bearer",
+      "enabled": false,
+      "verification": "unverified",
+      "model_ids": [],
+      "locality": "cloud",
+      "credential_ref": null
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "base_url": "https://api.deepseek.com/v1",
+      "adapter": "compatible",
+      "docs": "https://api-docs.deepseek.com",
+      "auth": "bearer",
+      "enabled": false,
+      "verification": "unverified",
+      "model_ids": [],
+      "locality": "cloud",
+      "credential_ref": null
+    },
+    {
+      "id": "together",
+      "name": "Together AI",
+      "base_url": "https://api.together.ai/v1",
+      "adapter": "compatible",
+      "docs": "https://docs.together.ai",
+      "auth": "bearer",
+      "enabled": false,
+      "verification": "unverified",
+      "model_ids": [],
+      "locality": "cloud",
+      "credential_ref": null
+    }
+  ]
+}

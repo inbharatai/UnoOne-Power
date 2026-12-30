@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="306" height="30" viewBox="0 0 306 30" role="img" aria-label="License · UnoOne Power Community 1.0">
+  <title>UnoOne Power Community License 1.0</title>
+  <rect width="306" height="30" rx="7" fill="#5A36AB"/>
+  <path d="M7 0H73V30H7A7 7 0 0 1 0 23V7A7 7 0 0 1 7 0Z" fill="#23263C"/>
+  <g font-family="DejaVu Sans,Arial,sans-serif" font-weight="bold" font-size="12" fill="#fff" text-anchor="middle">
+    <text x="36.5" y="19.5">License</text>
+    <text x="189" y="19.5">UnoOne Power Community 1.0</text>
+  </g>
+</svg>

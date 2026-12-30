@@ -1,0 +1,22 @@
+{
+  "identifier": "default",
+  "description": "Default capability for the main UnoOne Power window and the assistant alert popup (a frontend-created frameless window, defect #40 path). Grants access to the core APIs needed for the browser workspace, standard UI interaction, and the popup's drag/hide/show/positioning behaviour (brief \u00a73).",
+  "windows": [
+    "main",
+    "assistant-popup"
+  ],
+  "permissions": [
+    "core:default",
+    "core:webview:allow-create-webview-window",
+    "core:window:allow-close",
+    "core:window:allow-set-focus",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:window:allow-set-position",
+    "core:window:allow-set-size",
+    "core:window:allow-outer-position",
+    "core:window:allow-set-always-on-top",
+    "core:window:allow-start-dragging",
+    "core:window:allow-current-monitor"
+  ]
+}

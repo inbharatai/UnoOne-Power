@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-labelledby="t d">
+  <title id="t">UnoOne Power by InBharat AI</title>
+  <desc id="d">Windows desktop assistant. Public beta.</desc>
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="0.3">
+      <stop stop-color="#111427"/><stop offset=".52" stop-color="#1B1D36"/><stop offset="1" stop-color="#403174"/>
+    </linearGradient>
+  </defs>
+  <rect fill="url(#paper)" width="1280" height="640"/>
+  <g>
+    <ellipse cx="981" cy="318" rx="168" ry="179" fill="none" stroke="#b7a6fa" stroke-width="1.5" opacity="0.440"/>
+    <ellipse cx="981" cy="318" rx="196" ry="209" fill="none" stroke="#b7a6fa" stroke-width="1.5" opacity="0.407"/>
+    <ellipse cx="981" cy="318" rx="224" ry="239" fill="none" stroke="#b7a6fa" stroke-width="1.5" opacity="0.374"/>
+    <ellipse cx="981" cy="318" rx="252" ry="269" fill="none" stroke="#b7a6fa" stroke-width="1.5" opacity="0.341"/>
+    <ellipse cx="981" cy="318" rx="280" ry="299" fill="none" stroke="#b7a6fa" stroke-width="1.5" opacity="0.308"/>
+    <ellipse cx="981" cy="318" rx="308" ry="329" fill="none" stroke="#b7a6fa" stroke-width="1.5" opacity="0.275"/>
+    <ellipse cx="981" cy="318" rx="336" ry="359" fill="none" stroke="#b7a6fa" stroke-width="1.5" opacity="0.242"/>
+    <ellipse cx="981" cy="318" rx="364" ry="389" fill="none" stroke="#b7a6fa" stroke-width="1.5" opacity="0.209"/>
+    <ellipse cx="981" cy="318" rx="392" ry="419" fill="none" stroke="#b7a6fa" stroke-width="1.5" opacity="0.176"/>
+    <ellipse cx="981" cy="318" rx="420" ry="449" fill="none" stroke="#b7a6fa" stroke-width="1.5" opacity="0.143"/>
+    <g transform="translate(821 158) scale(1.6)">
+    <ellipse cx="100" cy="100" rx="59.5" ry="83.5" fill="#F9FAFF"/>
+    <ellipse cx="81.5" cy="101.5" rx="21.5" ry="34" fill="#8B5CF6"/>
+    <ellipse cx="75" cy="88.5" rx="3.4" ry="5.9" fill="#EAE3FF"/>
+    </g>
+  </g>
+  <g font-family="DejaVu Sans,sans-serif">
+    <text x="86" y="111" font-size="23" fill="#BFA5FF" font-weight="bold" letter-spacing="3">INBHARAT AI</text>
+    <text x="75" y="262" font-weight="bold" font-size="110" fill="#ffffff" letter-spacing="-5">UnoOne</text>
+    <text x="78" y="362" font-weight="bold" font-size="101" fill="#BFA5FF" letter-spacing="-4">Power</text>
+    <text x="85" y="430" font-size="33" fill="#efecff">Local and cloud AI for Windows</text>
+    <text x="85" y="607" font-size="20" font-weight="bold" fill="#bbb7e4" letter-spacing="2">WINDOWS X64    /    PUBLIC BETA</text>
+  </g>
+  <g>
+    <rect x="84" y="505" width="8" rx="4" height="20" fill="#BFA5FF" opacity="0.95"/>
+    <rect x="102" y="502.5" width="8" rx="4" height="25" fill="#BFA5FF" opacity="0.95"/>
+    <rect x="120" y="500" width="8" rx="4" height="30" fill="#BFA5FF" opacity="0.95"/>
+    <rect x="138" y="488.5" width="8" rx="4" height="53" fill="#BFA5FF" opacity="0.95"/>
+    <rect x="156" y="473.5" width="8" rx="4" height="83" fill="#BFA5FF" opacity="0.95"/>
+    <rect x="174" y="485" width="8" rx="4" height="60" fill="#BFA5FF" opacity="0.95"/>
+    <rect x="192" y="469" width="8" rx="4" height="92" fill="#BFA5FF" opacity="0.95"/>
+    <rect x="210" y="491" width="8" rx="4" height="48" fill="#BFA5FF" opacity="0.95"/>
+    <rect x="228" y="502.5" width="8" rx="4" height="25" fill="#BFA5FF" opacity="0.95"/>
+    <rect x="246" y="499" width="8" rx="4" height="32" fill="#b6a9fb" opacity="0.95"/>
+    <rect x="264" y="486.5" width="8" rx="4" height="57" fill="#b6a9fb" opacity="0.95"/>
+    <rect x="282" y="478.5" width="8" rx="4" height="73" fill="#b6a9fb" opacity="0.95"/>
+    <rect x="300" y="487" width="8" rx="4" height="56" fill="#b6a9fb" opacity="0.95"/>
+    <rect x="318" y="495" width="8" rx="4" height="40" fill="#b6a9fb" opacity="0.95"/>
+    <rect x="336" y="472" width="8" rx="4" height="86" fill="#b6a9fb" opacity="0.95"/>
+    <rect x="354" y="458.5" width="8" rx="4" height="113" fill="#b6a9fb" opacity="0.95"/>
+    <rect x="372" y="480.5" width="8" rx="4" height="69" fill="#fff" opacity="0.95"/>
+    <rect x="390" y="488.5" width="8" rx="4" height="53" fill="#fff" opacity="0.95"/>
+    <rect x="408" y="501" width="8" rx="4" height="28" fill="#fff" opacity="0.5"/>
+    <rect x="426" y="503.5" width="8" rx="4" height="23" fill="#fff" opacity="0.5"/>
+    <rect x="444" y="495.5" width="8" rx="4" height="39" fill="#fff" opacity="0.5"/>
+    <rect x="462" y="502" width="8" rx="4" height="26" fill="#fff" opacity="0.5"/>
+    <rect x="480" y="505" width="8" rx="4" height="20" fill="#fff" opacity="0.5"/>
+  </g>
+</svg>

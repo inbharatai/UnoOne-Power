@@ -1,0 +1,27 @@
+name: Report a bug
+description: Help reproduce a Windows Power problem
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "For security concerns please use private reporting. Remove credentials, names, prompts, vault data and personal paths."
+  - type: input
+    id: version
+    attributes:
+      label: Power version and Windows version
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps on a clean profile
+      description: Include the selected mode, model filename or provider name and hardware if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what you expected
+    validations:
+      required: true

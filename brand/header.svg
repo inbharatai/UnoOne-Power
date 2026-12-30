@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="316" viewBox="0 0 1280 316" role="img" aria-labelledby="title desc">
+  <title id="title">UnoOne Power · InBharat AI</title>
+  <desc id="desc">A Windows workspace for local and cloud AI. The purple eye O sits beside a sound wave.</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2=".2">
+      <stop stop-color="#101325"/><stop offset=".55" stop-color="#1B1D36"/><stop offset="1" stop-color="#3B2D6F"/>
+    </linearGradient>
+    <radialGradient id="bloom">
+      <stop stop-color="#8059F6" stop-opacity=".66"/><stop offset="1" stop-color="#7455e4" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="panel"><rect width="1280" height="316" rx="26"/></clipPath>
+  </defs>
+  <g clip-path="url(#panel)">
+    <rect width="1280" height="316" fill="url(#night)"/>
+    <ellipse cx="1040" cy="158" rx="262" ry="240" fill="url(#bloom)"/>
+    <g stroke="#c0b3ff" stroke-width="1.4" fill="none">
+      <ellipse cx="1040" cy="158" rx="113" ry="127" opacity="0.44"/>
+      <ellipse cx="1040" cy="158" rx="139" ry="153" opacity="0.39"/>
+      <ellipse cx="1040" cy="158" rx="165" ry="179" opacity="0.34"/>
+      <ellipse cx="1040" cy="158" rx="191" ry="205" opacity="0.28"/>
+      <ellipse cx="1040" cy="158" rx="217" ry="231" opacity="0.23"/>
+      <ellipse cx="1040" cy="158" rx="243" ry="257" opacity="0.18"/>
+      <ellipse cx="1040" cy="158" rx="269" ry="283" opacity="0.13"/>
+    </g>
+    <g fill="#C1AEFF">
+      <rect x="54" y="59.4" width="5" height="5.2" rx="2.5"/>
+      <rect x="65" y="56.475" width="5" height="11.05" rx="2.5"/>
+      <rect x="76" y="52.9" width="5" height="18.2" rx="2.5"/>
+      <rect x="87" y="47.7" width="5" height="28.6" rx="2.5"/>
+      <rect x="98" y="53.55" width="5" height="16.900000000000002" rx="2.5"/>
+      <rect x="109" y="41.2" width="5" height="41.6" rx="2.5"/>
+      <rect x="120" y="35.349999999999994" width="5" height="53.300000000000004" rx="2.5"/>
+      <rect x="131" y="51.6" width="5" height="20.8" rx="2.5"/>
+      <rect x="142" y="56.15" width="5" height="11.700000000000001" rx="2.5"/>
+      <rect x="153" y="50.3" width="5" height="23.400000000000002" rx="2.5"/>
+      <rect x="164" y="58.425" width="5" height="7.15" rx="2.5"/>
+      <rect x="175" y="60.05" width="5" height="3.9000000000000004" rx="2.5"/>
+    </g>
+    <g font-family="DejaVu Sans,Arial,sans-serif">
+      <text x="210" y="71" font-size="24" font-weight="bold" letter-spacing="4" fill="#C1AEFF">INBHARAT AI</text>
+      <text x="46" y="183" font-weight="bold" font-size="92" letter-spacing="-4" fill="#FAFAFF">UnoOne <tspan fill="#C5B2FF">Power</tspan></text>
+      <text x="54" y="251" font-size="33" fill="#F3F0FF">Local and cloud AI for Windows</text>
+    </g>
+    <g transform="translate(908 26) scale(1.32)">
+    <ellipse cx="100" cy="100" rx="59.5" ry="83.5" fill="#F9FAFF"/>
+    <ellipse cx="81.5" cy="101.5" rx="21.5" ry="34" fill="#8B5CF6"/>
+    <ellipse cx="75" cy="88.5" rx="3.4" ry="5.9" fill="#EAE3FF"/>
+    </g>
+  </g>
+</svg>

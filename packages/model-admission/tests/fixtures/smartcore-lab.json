@@ -1,0 +1,57 @@
+{
+  "proof": {
+    "model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "runtime_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "context_tokens": 256,
+    "kv_format": "fixture-kv",
+    "isa": "Avx2"
+  },
+  "observed": {
+    "model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "runtime_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "context_tokens": 256,
+    "kv_format": "fixture-kv",
+    "isa": "Avx2"
+  },
+  "eligible_now": true,
+  "requested_bytes": 16777216,
+  "captured_at_ms": 100000,
+  "available_ram_bytes": {
+    "provenance": "DETECTED",
+    "value": 1073741824
+  },
+  "total_ram_bytes": {
+    "provenance": "DETECTED",
+    "value": 2147483648
+  },
+  "native_budget_bytes": {
+    "provenance": "DETECTED",
+    "value": 1073741824
+  },
+  "low_memory_threshold_bytes": {
+    "provenance": "DETECTED",
+    "value": 2097152
+  },
+  "memory": {
+    "context_tokens": 256,
+    "kv_format": "fixture-kv",
+    "provenance": {
+      "provenance": "TESTED",
+      "value": "synthetic fixture only; NOT real measurements"
+    },
+    "weights_ram_bytes": 1048576,
+    "projector_ram_bytes": 1048576,
+    "vision_ram_bytes": 1048576,
+    "kv_ram_bytes": 1048576,
+    "speech_ram_bytes": 1048576,
+    "runtime_ram_bytes": 1048576,
+    "per_agent_ram_bytes": 1048576,
+    "peak_vram_bytes": 0,
+    "heap_bytes": 1048576,
+    "os_reserve_bytes": 1048576,
+    "available_reserve_bytes": 1048576,
+    "comfortable_headroom_bytes": 1048576,
+    "disk_headroom_bytes": 1048576
+  },
+  "workspace_bytes": 1048576
+}

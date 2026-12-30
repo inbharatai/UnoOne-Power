@@ -1,0 +1,70 @@
+UnoOne Power Community License 1.0
+
+Copyright © 2026 InBharat AI and the respective contributors.
+Official project: https://github.com/inbharatai/UnoOne-Power
+
+1. Scope
+The licensor is each rights holder who offers material under this license.
+“Covered Material” means original work contributed under this license,
+including the original repository documentation, artwork, public build
+integration, vault-core and pai-harness-adapter and other original changes identified
+in NOTICE.md. The license applies only to the extent the licensor owns or
+may license the relevant rights. It does not take away rights already granted
+under Apache-2.0 or any other license. Separately licensed components,
+dependencies and model weights retain their own terms.
+
+2. What you may do
+Subject to this license, each licensor grants you a worldwide, royalty-free,
+nonexclusive copyright license for the duration of copyright to read, copy,
+build, run and modify Covered Material for your own use, internal team use,
+study, evaluation, testing and contribution to the official project. You may
+submit fixes, documentation, translations and other contributions. You may
+report bugs and publish independent reviews. The rights of GitHub users under
+GitHub's terms of service are unaffected.
+
+3. Public forks and patches
+You may publicly share Covered Material in a source fork linked to the official
+project or as a patch for it, for the purposes in section 2. Keep this license,
+all applicable attribution, copyright and third-party notices, identify your
+changes and mark your fork as unofficial and independent. Keep the original
+project link prominently visible. Apply these same terms to your changes to
+Covered Material when sharing the fork or patch. Others receive these rights
+directly from the relevant licensor. You may not add conflicting restrictions.
+
+4. Redistribution and branding
+Apart from section 3, written permission from the relevant rights holders is
+required to redistribute Covered Material, distribute compiled builds containing
+it, sell it, bundle it in another product, offer it as a hosted service to
+others, or release a renamed, rebranded or white-label version of it. This
+applies to free and paid distribution. The name UnoOne, the eye logo and
+InBharat branding may be retained for attribution and accurate identification
+of this project and displayed as part of permitted internal builds, screenshots
+and forks. No other trademark rights or endorsement are granted. A fork may
+not suggest official support or affiliation. These limits apply only to rights
+licensed here and do not prohibit independent implementations.
+
+5. Contributions
+By intentionally submitting original material for inclusion under these
+terms, you retain ownership and license it under these terms. You also grant
+the official project maintainer, InBharat AI, a perpetual, worldwide,
+royalty-free, nonexclusive, irrevocable copyright license to use, modify,
+reproduce, display, sublicense and distribute that contribution as part of
+UnoOne and its official releases, including compiled builds. Identify any
+third-party material and its license before submission. This section does
+not change the terms of upstream work or give you rights you do not hold.
+
+6. Limits and termination
+No express patent license is granted under this agreement. This does not
+limit any patent grants under other applicable licenses. Nothing here
+restricts rights that cannot be restricted by law. If you breach these
+terms, the permissions granted here terminate until the breach is cured.
+Clauses concerning contributions already submitted, retained notices,
+warranty and liability survive termination.
+
+7. Warranty and liability
+To the fullest extent permitted by law, Covered Material is provided “as is”
+without warranties, including merchantability, fitness for a particular
+purpose and noninfringement. To the fullest extent permitted by law, no
+licensor or contributor is liable for any damages arising from its use.
+
+For permission beyond this license, contact InBharat AI via https://www.inbharat.ai.
