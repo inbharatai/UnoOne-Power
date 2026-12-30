@@ -12,6 +12,8 @@
 <p align="center">
   <a href="https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.3"><strong>Download Power for Windows</strong></a> &nbsp;·&nbsp;
   <a href="docs/START.md">Quick start</a> &nbsp;·&nbsp;
+  <a href="#watch-unoone-in-action">Watch 2:22 walkthrough</a> &nbsp;·&nbsp;
+  <a href="https://github.com/inbharatai/UnoOne-Power/wiki"><strong>Wiki & guides</strong></a> &nbsp;·&nbsp;
   <a href="#smartcore">SmartCore</a> &nbsp;·&nbsp;
   <a href="#smartdeploy">SmartDeploy</a> &nbsp;·&nbsp;
   <a href="#smartbridge">SmartBridge</a> &nbsp;·&nbsp;
@@ -34,6 +36,20 @@ It is designed around a simple distinction: **a model supplies intelligence; Uno
 ![UnoOne Power chat workspace with local runtime status, prompt suggestions and attachment controls](docs/assets/chat.png)
 
 *UnoOne Power workspace from an earlier build, shown after local setup.*
+
+## Watch UnoOne in action
+
+<p align="center">
+  <a href="https://www.inbharat.ai/unoone/demo">
+    <img src="https://www.inbharat.ai/unoone/unoone-demo-poster.jpg" alt="Watch the official UnoOne product walkthrough — 2 minutes 22 seconds" width="720">
+  </a>
+</p>
+
+**[▶ Watch the full 2:22 walkthrough](https://www.inbharat.ai/unoone/demo)** · [Open MP4 directly](https://www.inbharat.ai/unoone/unoone-demo.mp4) · [Compare with current status](https://www.inbharat.ai/status)
+
+See the private workspace, local models, hardware-aware execution, memory, context offloading and permission-controlled actions. The official viewing page includes chapters, English captions and a full transcript.
+
+*Historical Windows and Android development captures from October 2026; the footage includes internal measurements and future plans. For current public beta availability and prerequisites, see [release coverage](docs/STATUS.md).*
 
 ## Why UnoOne Power?
 
@@ -276,6 +292,20 @@ Power uses **Rust and Tauri** for the native host and **React and TypeScript** f
 - [Read the community contribution guide](CONTRIBUTING.md)
 - [Report a reproducible issue](https://github.com/inbharatai/UnoOne-Power/issues/new/choose) or [join Discussions](https://github.com/inbharatai/UnoOne-Power/discussions)
 - [Report security findings privately](SECURITY.md)
+
+### Official Wiki
+
+The [UnoOne Power Wiki](https://github.com/inbharatai/UnoOne-Power/wiki) is the documentation hub for users, testers and contributors.
+
+| Guide | What it covers |
+| --- | --- |
+| [First local chat](https://github.com/inbharatai/UnoOne-Power/wiki/First-local-chat) | Setup, loading your model and conversation history |
+| [Harness and tools](https://github.com/inbharatai/UnoOne-Power/wiki/Harness-and-tools) | Tool execution and the Harness |
+| [Privacy and routing](https://github.com/inbharatai/UnoOne-Power/wiki/Privacy-and-routing) | Local, hybrid and cloud routes |
+| [Troubleshooting](https://github.com/inbharatai/UnoOne-Power/wiki/Troubleshooting) | Startup and model issues |
+| [Beta status](https://github.com/inbharatai/UnoOne-Power/wiki/Beta-status) | Release coverage and availability |
+| [Developer setup](https://github.com/inbharatai/UnoOne-Power/wiki/Developer-setup) | Build and reproduce tests |
+| [Contributing and licensing](https://github.com/inbharatai/UnoOne-Power/wiki/Contributing-and-licensing) | Contribution and license guidance |
 
 Testing a different PC? Share the Windows version, CPU/GPU, RAM range, model and quantization, context/cache settings, runtime version and observed load time or throughput. Do not include private prompts, paths, keys or vault records.
 
