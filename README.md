@@ -12,6 +12,9 @@
 <p align="center">
   <a href="https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.3"><strong>Download Power for Windows</strong></a> &nbsp;·&nbsp;
   <a href="docs/START.md">Quick start</a> &nbsp;·&nbsp;
+  <a href="#smartcore">SmartCore</a> &nbsp;·&nbsp;
+  <a href="#smartdeploy">SmartDeploy</a> &nbsp;·&nbsp;
+  <a href="#smartbridge">SmartBridge</a> &nbsp;·&nbsp;
   <a href="docs/CAPABILITIES.md">Architecture & tools</a> &nbsp;·&nbsp;
   <a href="docs/BUILD.md">Build from source</a>
 </p>
@@ -56,46 +59,119 @@ It is designed around a simple distinction: **a model supplies intelligence; Uno
 
 [Full setup, import, offline installation and recovery guide](docs/START.md) · [Bring your own GGUF](docs/START.md#already-have-a-gguf-or-working-offline) · [Android companion](https://github.com/inbharatai/UnoOne-Mobile)
 
-## Hardware-aware inference — SmartCore + SmartDeploy
+## SmartDeploy
 
-Running a model is not just about its parameter count. UnoOne evaluates the actual artifact, runtime and resource constraints before admitting a model.
+**The deployment, admission and model-lifecycle engine.** SmartDeploy decides whether a requested model can run on the current machine, acquires or registers the artifacts, verifies their identity, then initiates the admitted runtime configuration. It does not assume that one model family or one GPU fits every user.
 
-| Capability | How Power handles it |
-| --- | --- |
-| **Universal GGUF admission** | Reads the artifact's own metadata and measured file size. Compatible user-provided models outside the predefined tiers can enter the same admission path. |
-| **Hardware and runtime selection** | Measures total and available RAM, storage and available VRAM where supported; checks allocation/commit headroom and installed runtime availability. CPU works without a dedicated GPU; compatible CUDA and Vulkan paths are available with their runtimes. |
-| **Loading, unloading and offloading** | Manages the model server lifecycle and supports selected GPU-layer placement (`-ngl`), CPU-resident weights and deliberate model switching. |
-| **Mixture-of-Experts (MoE)** | Detects the expert count declared in GGUF metadata and supports CPU expert placement (`--cpu-moe`), keeping expert weights in system RAM while supported GPU configurations can handle selected attention and KV work. |
-| **Adaptive context** | Derives the trained model context ceiling, estimates KV-cache allocation and adjusts requested context when the measured resource budget requires it. |
-| **KV-cache optimization** | Supports quantized K/V cache formats (`q8_0`, `q4_0`) and compatible flash-attention settings to reduce context memory pressure. |
-| **Verified speculative decoding** | Supports prompt-lookup speculation and compatible draft-model decoding, with the serving model verifying proposals. |
-| **Integrity-aware lifecycle** | Verifies model and projector identity, preserves a successfully loaded model's status, and saves startup preferences only after a successful load. |
+```mermaid
+flowchart TD
+    A["Choose a compatible GGUF<br/>Own file or recommended download"] --> I["Inspect artifact<br/>Architecture · size · context · expert count"]
+    H["Measure device<br/>RAM · VRAM · CPU · disk · commit headroom"] --> F["Evaluate model fit"]
+    I --> F
+    F -->|Fits| V["Verify runtime, weights and optional projector"]
+    F -->|Adjustable| R["Try smaller context / supported quantized cache"]
+    R --> F
+    F -->|Cannot fit| X["Explain refusal or choose a smaller model"]
+    V --> L["Load model · verify serving identity"]
+    L --> M["Ready · optional saved startup preference"]
+```
 
-### Larger models on constrained hardware
+**How it works**
 
-Power's model-admission implementation includes **2B, 4B, 12B, 26B-A4B MoE and 27B dense** policy paths as well as a generic GGUF path. The model size is not a fixed product restriction.
+1. **Assess the device.** Collect total and available RAM, usable storage, CPU and installed runtime information, and measured VRAM where supported. Recheck resources at model load rather than trusting a stale estimate.
+2. **Register your model.** Accept a compatible local chat GGUF file or folder, either by copying it into private storage or by linking its existing path. The guided Gemma downloads are optional starter choices; arbitrary compatible names enter the generic admission path.
+3. **Calculate real memory needs.** Account for weights, projector, KV cache, runtime reserve and current allocation headroom. Model metadata, not a hard-coded parameter-count label, helps determine the feasible configuration.
+4. **Admit, adjust or refuse.** Try an appropriate context/cache fallback when possible. If the artifact and required working state cannot fit, report the reason rather than pretending the model can run.
+5. **Manage the lifecycle.** Verify the bytes, start the actual compatible backend, check serving identity, switch or unload models, and save a startup preference only after a successful launch. Managed downloads support integrity checks and recovery of interrupted transfers.
 
-In a supported MoE/CPU–GPU configuration, selected experts can be held in system RAM while the GPU handles compatible portions of computation. An MoE model activates only a subset of its parameters per token, but the weights still require adequate storage and memory residency. Power estimates that capacity rather than claiming every large model will fit every PC.
+[Model Manager](apps/desktop/src/src/components/ModelManager.tsx) · [Device probe](apps/desktop/src-tauri/src/provisioning_probe.rs) · [Model admission](packages/model-admission) · [Measured resource checks](apps/desktop/src-tauri/src/provisioning.rs)
 
-For example, the [desktop model policy](apps/desktop/src-tauri/src/desktop_model_policy.rs) records a 26B-A4B MoE configuration with approximately 25.2B total and 3.8B active parameters, and earlier isolated RTX 5050 hybrid decode observations of 25.5–26.1 tokens/s. These are historical source-recorded development observations, **not a universal performance guarantee or a Beta 3 hardware benchmark**. Performance depends on the exact artifact, quantization, context, backend and machine.
+## SmartCore
 
-SmartCore also contains CPU ISA detection, calibration and packed-kernel qualification logic; the public launcher retains the stock verified runtime path rather than enabling unqualified kernel variants. Power builds on the upstream [llama.cpp](https://github.com/ggml-org/llama.cpp) runtime; its contribution is the hardware-aware admission, orchestration, lifecycle and integration around inference.
+**The hardware-adaptive inference and runtime-selection architecture.** SmartCore is designed to make the most of the CPU, system RAM and supported GPU resources a user already owns. Together with UnoOne's native model launcher and model admission policy, it controls execution placement, context sizing, runtime configuration and optimization selection on top of the upstream [llama.cpp](https://github.com/ggml-org/llama.cpp) inference engine.
 
-[Model admission](packages/model-admission) · [Runtime selection](packages/runtime-select) · [Native model launcher](apps/desktop/src-tauri/src/llama.rs) · [GGUF metadata](apps/desktop/src-tauri/src/gguf_meta.rs) · [Resource checks](apps/desktop/src-tauri/src/provisioning.rs)
+```mermaid
+flowchart TD
+    M["Admitted dense or MoE GGUF"] --> SC["SmartCore<br/>Runtime and placement selection"]
+    SC -->|CPU selected or no compatible GPU runtime| CPU["CPU-only<br/>Weights and compute in system RAM"]
+    SC -->|Compatible GPU runtime| HY["CPU–GPU execution"]
+    HY --> RAM["System RAM / CPU<br/>CPU-resident layers · MoE experts"]
+    HY --> GPU["GPU / VRAM<br/>Selected GPU layers · compatible attention/KV"]
+    CPU --> CT["Adaptive context and KV-cache configuration"]
+    RAM --> CT
+    GPU --> CT
+    CT --> O["Local inference output"]
+```
 
-## SmartBridge — local, hybrid and cloud intelligence
+*Illustrative execution paths. Actual layer, attention and cache placement follows the installed backend, available resources and selected configuration.*
+
+### What SmartCore optimizes
+
+- **CPU-only inference:** a compatible model can run without a dedicated GPU.
+- **CPU–GPU hybrid execution:** select GPU-layer placement (`-ngl`) and leave the remaining weights/compute on CPU where appropriate. CUDA and Vulkan runtime selection paths are part of the source; the corresponding runtime must be present.
+- **MoE expert offloading:** GGUF-declared expert metadata can trigger CPU expert placement (`--cpu-moe`). Supported hybrid configurations can keep expert weights in RAM while using GPU resources for compatible portions of compute.
+- **Adaptive context:** derive the trained context ceiling from the artifact and adjust the requested context based on measured memory capacity.
+- **KV-cache optimization:** use `q8_0` or `q4_0` cache formats and compatible flash-attention settings to reduce memory pressure.
+- **Verified speculative decoding:** prompt-lookup speculation and compatible draft-model decoding, with proposals verified by the serving model.
+- **CPU instruction-aware selection:** CPU ISA detection, calibration and packed-kernel qualification logic are included. The public launcher retains the stock verified path rather than enabling unqualified kernel variants.
+
+### Making larger MoE and dense models practical on constrained hardware
+
+Power's implemented model policy includes **2B, 4B, 12B, 26B-A4B MoE and 27B dense** paths, plus a generic path for compatible user-provided GGUFs.
+
+Why MoE is especially useful: only a subset of expert parameters activates per token. With adequate system RAM and a compatible hybrid backend, CPU expert placement can reduce pressure on limited VRAM. It does not eliminate the need to store and accommodate the model's weights.
+
+The [desktop model policy](apps/desktop/src-tauri/src/desktop_model_policy.rs) records a 26B-A4B MoE configuration with approximately **25.2B total and 3.8B active parameters**, and earlier isolated RTX 5050 hybrid decode observations of **25.5–26.1 tokens/s**. These are historical source-recorded development observations, not a universal performance guarantee or a Beta 3 hardware benchmark. Results depend on the exact model, quantization, context, backend and hardware.
+
+[Runtime selection](packages/runtime-select) · [SmartCore calibration logic](packages/runtime-select/src/smartcore.rs) · [Native model launcher](apps/desktop/src-tauri/src/llama.rs) · [GGUF metadata and context estimation](apps/desktop/src-tauri/src/gguf_meta.rs)
+
+## SmartBridge
+
+**The universal local–cloud AI adapter and intelligent routing engine.** SmartBridge connects the local inference runtime and compatible cloud providers to the same UnoOne workspace, without transferring ownership of the user's memory, tools or permissions to a model provider.
+
+```mermaid
+flowchart TD
+    U["User request + selected routing mode"] --> R["SmartBridge<br/>Task intent · capability · context · provider eligibility"]
+    R -->|Local / adequate local path| L["Local model"]
+    R -->|Eligible cloud assistance| G["Check vault authorization<br/>Provider scope · exact payload · request limits"]
+    G -->|Approved within policy| C["Configured cloud provider<br/>Sarvam · OpenRouter · Ollama Cloud"]
+    G -->|Missing, denied or changed| H["Hold or refuse cloud handoff"]
+    C -->|Direct answer| A["Deliver response"]
+    C -->|Optional advisory plan| L
+    L --> A
+    L --> T["Universal Harness<br/>Permission-scoped tools and verified execution"]
+    T --> A
+```
+
+### Three execution modes
 
 | Mode | Execution path |
 | --- | --- |
-| **Local** | The loaded local model. After setup, inference can work offline; network-enabled tools are separate. |
-| **Hybrid** | Start locally and review proposed cloud assistance according to routing policy, task needs, permissions and budget. |
-| **Cloud** | Use a configured provider/model with your own credentials and approved requests. |
+| **Local** | The loaded local model. Inference can work offline after setup; network-enabled tools are separate. |
+| **Hybrid** | Local-first by default. A verified capability deficit or measured context shortfall can trigger an eligible handoff; supported opt-in assistance policies may also propose cloud planning or extended assistance. |
+| **Cloud** | The configured provider/model using the user's own credentials, with applicable approvals and request limits. |
 
-Connect **Sarvam, OpenRouter or Ollama Cloud** through **Model → Providers & routing**. A provider may receive the content you authorize and may charge for its requests. SmartBridge routing does not grant new tool permissions or automatically authorize disclosure of private data.
+### More than switching APIs
 
-[Routing policy](apps/desktop/src-tauri/src/smartbridge_route.rs) · [SmartBridge adapter](packages/pai-harness-adapter/src/smartbridge.rs)
+- **Provider abstraction:** connect Sarvam, OpenRouter or Ollama Cloud using your own key. Discover supported models and select the desired provider/model in **Model → Providers & routing**.
+- **Intelligent route selection:** classify requests, inspect known model capabilities and context capacity, and determine whether local or eligible remote assistance is appropriate. A complex-sounding request alone is not proof that local inference cannot handle it.
+- **Scoped cloud handoff:** the native gateway binds reviewed payloads to the authorized provider/model and checks current approval, request limits and relevant reservation policy. A missing or changed approval does not silently authorize dispatch.
+- **Cloud planning, local execution:** where an eligible advisory workflow is explicitly enabled, a cloud model can supply bounded planning assistance, while the local Harness retains tool permissions, execution and outcome verification.
+- **Return to local:** matched checkpoints allow eligible follow-up work to continue locally. Task records and the Harness guard against blindly replaying already-completed operations.
+- **User control:** provider credentials, settings and routing policy are governed through the vault-backed host. A provider receives only data permitted by the applicable request policy and may charge for requests. No provider response can independently grant new local tool authority.
+
+[Native gateway](apps/desktop/src-tauri/src/smartbridge_engine.rs) · [Routing policy](apps/desktop/src-tauri/src/smartbridge_route.rs) · [Vault-backed provider control](apps/desktop/src-tauri/src/smartbridge_store.rs) · [Bounded provider transport](apps/desktop/src-tauri/src/smartbridge_transport.rs)
 
 ## Memory, knowledge and skills that survive model changes
+
+```mermaid
+flowchart TD
+    M1["Local model A"] <--> H["UnoOne workspace"]
+    M2["Compatible model B or cloud provider"] <-->|"Only authorized request context"| H
+    H <--> V["Encrypted persistent vault<br/>Conversations · Knowledge · Skills · Task records"]
+    V --> R["Bounded, permission-aware retrieval"]
+    R --> H
+```
 
 - **Persistent Memory:** encrypted conversation history and task records, including local search over saved questions and replies. Semantic memory derives embeddings from conversation content, not a chat model's hidden state, and stores them encrypted.
 - **Knowledge Engine:** document and source ingestion, evidence-backed retrieval, verification and indexed knowledge. Additional embedding/search assets may be required.
@@ -107,9 +183,19 @@ Saved history is not an unlimited active context window. Recall depends on retri
 
 [Memory](apps/desktop/src-tauri/src/semantic_memory.rs) · [Knowledge retrieval](packages/pai-harness-adapter/src/knowledge_retrieval.rs) · [Skills engine](apps/desktop/src-tauri/src/learning_skills.rs) · [Core skills](apps/desktop/src-tauri/skills/core) · [Context offloading](apps/desktop/src-tauri/src/tool_result_offload.rs)
 
-## Private Learning Engine — consent-controlled LoRA / QLoRA
+## Private Learning Engine — SILT, LoRA and QLoRA
 
-UnoOne separates learning about the user from changing model capability. Saving a conversation or indexing a document does not automatically turn it into training data.
+SILT is InBharat AI's research architecture for evidence-gated capability transfer. UnoOne's implemented Private Learning Engine applies consent, provenance, evaluation and controlled adapter registration to local learning. UnoOne separates learning about the user from changing model capability. Saving a conversation or indexing a document does not automatically turn it into training data.
+
+```mermaid
+flowchart TD
+    D["Approved corrections · verified skills · permitted sources"] --> C["Consent + dataset preparation"]
+    C --> T["Hardware / runtime admission + QLoRA"]
+    T --> A["Convert candidate adapter to GGUF LoRA"]
+    A --> E{"Compare against base model<br/>Evaluation and safety gates"}
+    E -->|Pass| R["Register compatible adapter"]
+    E -->|Fail or cancelled| X["Reject: no activation"]
+```
 
 1. Capture user corrections, verified procedures or explicitly permitted source material.
 2. Prepare a provenance-linked training dataset, with deduplication, sensitive-data filtering and separated evaluation groups.
@@ -131,6 +217,18 @@ UnoOne connects model inference to a native execution and authority layer. Its a
 - **Verify results:** check actual outcomes and record task receipts; a model response alone is not proof of completion.
 - **Continue work:** encrypted task checkpoints and ledgers support recovery and reconciliation after interruption, rather than blindly repeating uncertain actions.
 - **SmartVM:** bounded WASI guest execution through a separate verified worker and controller. It is not a general-purpose Windows virtual machine or full host sandbox.
+
+### SmartVM — bounded guest execution
+
+```mermaid
+flowchart TD
+    H["Universal Harness<br/>Authorized task and tool contract"] --> C["SmartVM controller<br/>Verified worker and manifest"]
+    C --> W["Contained worker<br/>Bounded WASI module execution"]
+    W --> O["Bounded output / failure result"]
+    O --> V["Harness verification and task record"]
+```
+
+SmartVM separates bounded guest execution from the desktop agent's ordinary host operations. The guest runtime exposes constrained input/output and resource limits, with no implicit filesystem or network capabilities. The host requires the separate verified worker and appropriate containment; SmartVM does not provide arbitrary Windows application virtualization.
 
 Try a small document or form task using disposable data and verify its result. Tool availability depends on policy, model support and required assets. Skills never grant permissions on their own.
 
