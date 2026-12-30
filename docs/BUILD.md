@@ -25,10 +25,11 @@ python scripts/ci/check_windows_repo.py
 python scripts/ci/check_repo_invariants.py
 python -m unittest discover -s scripts/ci -p "test*.py"
 npm --prefix apps/desktop/src test
+cargo build --locked -p unoone-smartvm-runtime --bin unoone-smartvm-worker
 cargo test --locked --workspace --no-fail-fast -- --test-threads=3
 ```
 
-The [Windows workflow](../.github/workflows/desktop-ci.yml) checks contracts, production UI builds, current UI tests and workspace metadata on pushes and pull requests. A manual dispatch also runs the native suite. Some tests are platform-specific. The standalone mounted tests use temporary directories, locked jsdom and mock IPC.
+The [Windows workflow](../.github/workflows/desktop-ci.yml) checks contracts, production UI builds, current UI tests and workspace metadata on pushes and pull requests. A manual dispatch also builds the Windows SmartVM worker and runs the native suite. Build the worker first so the isolation tests can find its executable. Some tests are platform-specific. The standalone mounted tests use temporary directories, locked jsdom and mock IPC.
 
 To examine the older, separately tracked UI suite, run the following in `apps/desktop/src`. See [STATUS.md](STATUS.md) for known failures.
 

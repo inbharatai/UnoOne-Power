@@ -8,7 +8,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-2025
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -35,4 +35,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         env:
           CARGO_PROFILE_TEST_DEBUG: 0
-        run: cargo test --locked --workspace --no-fail-fast -- --test-threads=2
+        run: |
+          cargo build --locked -p unoone-smartvm-runtime --bin unoone-smartvm-worker
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --locked --workspace --no-fail-fast -- --test-threads=2
