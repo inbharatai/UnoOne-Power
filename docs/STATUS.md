@@ -6,7 +6,7 @@ The target is **Windows x64** with WebView2. This page distinguishes the default
 | --- | --- | --- |
 | Local chat | Create a vault, choose a local model and optionally enable Windows unlock | Model fit, speed and tool calling depend on your PC and weights. |
 | Providers | Review Local, Hybrid and Cloud routing in Model Manager | Live provider calls require your own compatible account, approved routing and network access. Usage can incur provider charges. |
-| Memory | Keep local records in the vault and reopen it | No promise of identical recall across local, hybrid and cloud routes. Search and embeddings can need additional assets. |
+| Memory | Search saved questions and replies in **Memory → Conversations** and open their original chats | No promise of identical recall across local, hybrid and cloud routes. Search and embeddings can need additional assets. |
 | Knowledge and tools | Review files and permission requests, inspect tool results | Stay with disposable files during beta. Tool availability depends on policy and model capability. The separate managed SmartVM worker is outside the standalone ZIP. |
 | SmartDeploy | Install Gemma 4 E4B, 12B or both, or register a compatible GGUF | One active selection at a time. Memory and disk checks apply. The managed search catalog has separate requirements. |
 | Training | Inspect local training code and admission checks | Base weights, training worker, validation assets, compatible hardware and approval are separate. No training runtime ships here. |
@@ -24,10 +24,16 @@ The target is **Windows x64** with WebView2. This page distinguishes the default
 | Interrupted transfers | Restored the final 64 KiB of a real projector from its pinned source and verified the complete SHA-256. Rejected incorrect ranges, extra bytes, truncation and corrupt content. |
 | CPU runtime | Verified the official archive and its installed files. Exercised a session lock during installation and refusal to replace conflicting runtime files. |
 | Windows unlock | Tested opt-in after password verification and recovery-word confirmation, native Windows seal storage, one-use launch tickets and lock cancellation. |
-| Frontend | **1,044 passed** across 872 standard tests and 172 mounted tests. Zero failures or skips. All six previously separate suites run under `npm test`. |
-| Native workspace | 2,256 passed with 28 ignored in the full workspace run before the final import changes. This includes 289 passing desktop Harness tests. The separate Harness suite passed all 364 tests. |
+| Frontend | **1,049 passed** across 877 standard tests and 172 mounted tests. Zero failures or skips. All six previously separate suites run under `npm test`. |
+| Native workspace | 2,258 passed with 28 ignored in the full Beta 2 run after the projector fix. The subsequent conversation changes were checked separately against the chat memory and document suites. This includes 289 passing desktop Harness tests. The separate Harness suite passed all 364 tests. |
 | Model and unlock regression tests | After the projector fix, 137 passed with four opt-in tests excluded. Includes private copy, link in place, low disk, interruption, repeat import, startup pins and refusal of changed or misplaced projectors. |
+| Beta 3 desktop | Windows unlock and automatic model startup reopened an existing beta vault. Memory showed four saved exchanges, newest first, with local times. A partial question search, a reply search, expanding a long answer and the arithmetic search all worked. |
+| Conversation history | 65 native chat memory and document tests passed. Covered encrypted saves, old and non-English matches, multiple pages, deleted threads, receipt filtering and sorting before truncation. The UI tests include late responses, refresh on chat completion, local time and unavailable vaults. |
 | Repository | Eight Python tests, desktop boundary and contract checks passed. |
+
+### What changed since Beta 2
+
+Memory now opens with saved conversations ordered by time. Search reads questions and replies locally and can find an older match beyond the first page. **Vault search** keeps the previous broader search available. The provider indicator now says it is checking the route while the policy is being read. The model admission rules and the vault format are unchanged.
 
 ### What changed since Beta 1
 

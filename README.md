@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.2"><strong>Download for Windows x64</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.3"><strong>Download for Windows x64</strong></a> &nbsp; · &nbsp;
   <a href="docs/START.md">First local chat</a> &nbsp; · &nbsp;
   <a href="https://github.com/inbharatai/UnoOne-Power/wiki">Wiki</a> &nbsp; · &nbsp;
   <a href="docs/BUILD.md">Build from source</a> &nbsp; · &nbsp;
@@ -28,10 +28,11 @@
 
 ## Get a first answer
 
-1. **[Download the Windows ZIP and checksum](https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.2).** [Verify](docs/START.md) the ZIP, extract it and open `UnoOne-Power.exe`. Create a local vault.
+1. **[Download the Windows ZIP and checksum](https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.3).** [Verify](docs/START.md) the ZIP, extract it and open `UnoOne-Power.exe`. Create a local vault.
 2. **Choose Set up a local model** or open **Model → Local models**. SmartDeploy checks memory and disk space. Choose **Gemma 4 E4B** for a lighter setup, **Gemma 4 12B** for a larger model, or both. The combined download is about 13.81 GB plus the runtime.
 3. **Select Install and load.** Power verifies the CPU runtime, model and matching vision file. It starts one model at a time. Prefer a file you already own? [Copy a local GGUF into Power or link it in place](docs/START.md).
 4. **Ask a question.** With Local selected, try *“What is 17 plus 25? Give only the two digits.”* Then try summarizing a paragraph from a disposable note.
+5. **Find that answer later.** Go to **Memory → Conversations** and search for `17 plus 25` or `42`. Choose **Open chat** to return to the original conversation. [How saved history works](docs/START.md#find-a-saved-conversation).
 
 **Want it ready when you return?** Choose *Unlock with Windows* for this vault only on a trusted Windows account. Select *Load and use at startup* for the local model. You can change either preference independently.
 

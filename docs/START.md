@@ -1,15 +1,15 @@
 # Your first local answer
 
-[Download Windows x64](https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.2) · [Known limits](STATUS.md) · [Get help](https://github.com/inbharatai/UnoOne-Power/issues/new/choose)
+[Download Windows x64](https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.3) · [Known limits](STATUS.md) · [Get help](https://github.com/inbharatai/UnoOne-Power/issues/new/choose)
 
 Use a current Windows x64 PC with [Microsoft Edge WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/). Free memory and disk requirements vary with your chosen model. Start with a small model, close memory-intensive applications and use a local folder that you control.
 
 ## 1 · Verify and open the beta
 
-Get **UnoOne-Power-0.1.0-beta.2-windows-x64.zip** and **SHA256SUMS.txt** from the same release. In the download folder open PowerShell and run
+Get **UnoOne-Power-0.1.0-beta.3-windows-x64.zip** and **SHA256SUMS.txt** from the same release. In the download folder open PowerShell and run
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\UnoOne-Power-0.1.0-beta.2-windows-x64.zip
+Get-FileHash -Algorithm SHA256 .\UnoOne-Power-0.1.0-beta.3-windows-x64.zip
 Get-Content .\SHA256SUMS.txt
 ```
 
@@ -58,6 +58,21 @@ These fixed downloads use the user-model path. They do not activate the separate
 With **Local** selected, open Chat and ask *What is 17 plus 25? Give only the two digits.* Check the reply against **42**. Try a disposable note next. To continue a specific thread after a restart, select it under **Past Chats**. Power can restore recent context for display while saving a new request as a separate thread. Local inference can run offline after setup.
 
 For an optional provider, choose **Use my own API key** or **Providers & routing**. Select a provider, use the native key prompt, refresh the list and choose a model. Review the route, permissions and spending settings before saving. Provider calls can send information off-device and incur charges. Keep API keys out of chat and bug reports.
+
+## Find a saved conversation
+
+Open **Memory → Conversations** with the same vault unlocked. Saved exchanges appear newest first with local times. Try the exact words `17 plus 25` or the reply `42`. The search reads both sides of saved exchanges in the vault on this computer. It works without a loaded model, cloud key or embedding service.
+
+* Choose **Open chat** to continue the original thread. Use **Past Chats** for a list grouped by thread. Earlier records without a current thread identifier can still be read in Memory.
+* Use **Older exchanges** to browse beyond the first 25. Search looks beyond the visible page. Choose **Refresh** to return to the newest matching page.
+* Use **Vault search** to find other indexed text, including skills and activity. The previous mixed list could show internal records before recent conversations.
+* The date uses Windows local time. **Today** refers to this computer's current calendar day. Hover over the time to see the full date.
+
+### Does Power keep every message?
+
+Ordinary completed chat turns are saved as question and answer pairs in your encrypted vault. Some failure messages can also be saved. Cancelled requests, temporary context such as excerpts from shared tabs, some provider refusals and certain read-only lookups are excluded. Check the save warning if Power locks or loses access. Deleted turns stay deleted. This update reads existing records and cannot reconstruct a turn that was never saved.
+
+**History and model recall are different.** Seeing a message in Memory means a record is available in this vault. Only selected context fits in a model request. A model may need you to reopen the relevant thread or quote the earlier detail. Follow the routing controls before sharing information with a provider.
 
 ## Already have a GGUF or working offline?
 
