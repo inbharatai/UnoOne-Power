@@ -215,6 +215,7 @@ export async function mount(t, {
       },
     },
     memory: {
+      recall_chat_memory: () => ({ turns: [], more: false }),
       detect_vault: () => ({ detected: true, vault_root: '/media/pocket/UNOONE', vault_id: 'vault-1', startup_state: 'ready', validation_failures: [] }),
       search_memories: () => structuredClone(memories),
     },
@@ -302,6 +303,11 @@ export async function mount(t, {
   }
   return {
     dom, container, calls, unexpected, state, flush, unmount, click, type, byLabel, wait, q, qa, kn, kns, ct, cts, buttons, button,
+    updateProps: async next => {
+      const updated = React.cloneElement(element, next);
+      await act(async () => { root.render(strict ? React.createElement(React.StrictMode, null, updated) : updated); });
+      await flush();
+    },
     text: () => container.textContent,
     ipc: command => calls.filter(c => c.command === command).map(c => c.args),
     commandsCalled: () => calls.map(c => c.command),

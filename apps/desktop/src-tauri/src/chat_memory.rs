@@ -381,6 +381,22 @@ fn recall_matching_turns(
     limit: usize,
 ) -> Vec<ChatTurn> {
     let limit = limit.clamp(1, 500);
+    let mut turns: Vec<_> = saved_turns(vault_root, vault, thread_id, None)
+        .take(limit)
+        .map(|(_, turn)| turn)
+        .collect();
+    turns.reverse();
+    turns
+}
+
+// The chat prompt and the Memory browser must use the same validated records.
+// A page cursor is an ID in the current, unlocked vault, never a file path.
+fn saved_turns<'a>(
+    vault_root: &std::path::Path,
+    vault: &'a Vault,
+    thread_id: Option<&'a str>,
+    before: Option<&str>,
+) -> impl Iterator<Item = (String, ChatTurn)> + 'a {
     let mut entries = documents::scan_record_metadata(vault_root)
         .into_iter()
         .filter(|entry| {
@@ -395,34 +411,71 @@ fn recall_matching_turns(
             entry.record_id.clone(),
         )
     });
-    let mut turns = Vec::new();
-    for entry in entries.into_iter().rev() {
+    if let Some(id) = before {
+        // Exclude the previous page, including the cursor. A deleted cursor
+        // cannot safely identify the next page. Refresh from the newest turn.
+        let end = entries.iter().position(|e| e.record_id == id).unwrap_or(0);
+        entries.truncate(end);
+    }
+    entries.into_iter().rev().filter_map(move |entry| {
         let Ok((record, plaintext)) = vault.read_record(&entry.record_id) else {
-            continue;
+            return None;
         };
         if record.tombstone
             || record.record_id != entry.record_id
             || record.record_type != RecordType::Message
         {
-            continue;
+            return None;
         }
         let Ok(turn) = serde_json::from_slice::<ChatTurn>(&plaintext) else {
-            continue;
+            return None;
         };
         if turn.kind != CHAT_TURN_KIND
             || turn.schema > CHAT_TURN_SCHEMA
             || thread_id.is_some_and(|id| id != turn.session_id)
             || is_receipt_output(&turn.assistant_message)
         {
-            continue;
+            return None;
         }
-        turns.push(turn);
-        if turns.len() == limit {
-            break;
-        }
-    }
-    turns.reverse();
-    turns
+        Some((entry.record_id, turn))
+    })
+}
+
+#[derive(Deserialize)]
+pub struct BrowseChats {
+    query: String,
+    before: Option<String>,
+}
+
+// Paginate after matching. A recent-tail cutoff must never hide an older
+// search result. Keep task bindings and other internal fields out of the UI.
+pub fn browse_chats(
+    root: &std::path::Path,
+    vault: &Vault,
+    browse: BrowseChats,
+    limit: usize,
+) -> serde_json::Value {
+    let limit = limit.clamp(1, 50);
+    let query = browse.query.trim().to_lowercase();
+    let mut matches = saved_turns(root, vault, None, browse.before.as_deref())
+        .filter(|(_, turn)| {
+            query.is_empty()
+                || turn.user_message.to_lowercase().contains(&query)
+                || turn.assistant_message.to_lowercase().contains(&query)
+        });
+    let turns: Vec<_> = matches
+        .by_ref()
+        .take(limit)
+        .map(|(id, t)| serde_json::json!({
+            "id": id,
+            "session_id": t.session_id,
+            "timestamp": t.timestamp,
+            "user_message": t.user_message,
+            "assistant_message": t.assistant_message,
+        }))
+        .collect();
+    let more = matches.next().is_some();
+    serde_json::json!({ "turns": turns, "more": more })
 }
 
 /// Retire the thread last, so a failed turn deletion remains retryable.
@@ -528,6 +581,44 @@ pub fn recall_chat_turns(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn browse_saved_turns_filters_before_paging_and_preserves_recall_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut vault, root) = test_vault(dir.path());
+        let thread = uuid::Uuid::new_v4().to_string();
+        let mut save = |question: &str, answer: &str| {
+            let turn = ChatTurn::new(&thread, question, answer);
+            let id = save_chat_turn_to_vault(&mut vault, &turn).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            id
+        };
+        let old = save("Earlier question", "दिल्ली forecast");
+        save("unrelated", "different reply");
+        let new = save("Forecast for tomorrow", "rain");
+        save("system receipt", "PLAN GATE: forecast");
+        let read = |q: &str, before: Option<String>| {
+            browse_chats(&root, &vault, BrowseChats { query: q.to_string(), before }, 1)
+        };
+        let recent = read("", None);
+        assert_eq!(recent["turns"][0]["id"], new);
+        assert!(recent["turns"][0].get("personal_binding").is_none());
+        assert_eq!(recent["turns"][0]["session_id"], thread);
+        let first = read("  FORECAST ", None);
+        assert_eq!(first["more"], true);
+        assert_eq!(first["turns"][0]["id"], new);
+        let older = read("forecast", Some(new));
+        assert_eq!(older["turns"][0]["id"], old);
+        assert_eq!(older["more"], false);
+        assert_eq!(read("दिल्ली", None)["turns"][0]["id"], old);
+        assert_eq!(read("absent", None)["turns"], serde_json::json!([]));
+        assert_eq!(read("", Some("gone".into()))["turns"], serde_json::json!([]));
+        let history = recall_chat_turns(&root, &vault, 2);
+        assert_eq!(history[0].user_message, "unrelated");
+        assert_eq!(history[1].user_message, "Forecast for tomorrow");
+        delete_chat_thread(&root, &mut vault, &thread).unwrap();
+        assert_eq!(browse_chats(&root, &vault, BrowseChats { query: String::new(), before: None }, 25)["turns"], serde_json::json!([]));
+    }
 
     fn test_vault(dir_path: &std::path::Path) -> (Vault, std::path::PathBuf) {
         let vault_root = dir_path.join("UNOONE");

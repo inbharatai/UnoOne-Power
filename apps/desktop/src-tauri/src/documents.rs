@@ -1268,10 +1268,22 @@ fn score_with_tfidf(
         return Vec::new();
     }
 
-    // Wildcard query — return all entries with relevance 1.0
+    // Directory order is unrelated to time. Apply type and date ordering
+    // before the limit, including for legacy files with Unix timestamps.
     if query.query == "*" {
-        let mut results: Vec<MemorySearchResult> = file_contents
+        let mut rows = file_contents;
+        rows.retain(|row| query.memory_types.is_empty()
+            || query.memory_types.iter().any(|kind| row.3.starts_with(kind)));
+        rows.sort_by_cached_key(|row| {
+            let time = chrono::DateTime::parse_from_rfc3339(&row.4)
+                .ok()
+                .map(|t| t.timestamp_micros())
+                .or_else(|| row.4.parse::<i64>().ok()?.checked_mul(1_000_000));
+            std::cmp::Reverse((time, row.0.clone()))
+        });
+        let results: Vec<MemorySearchResult> = rows
             .into_iter()
+            .take(query.limit as usize)
             .map(|(id, title, content, memory_type, modified_at)| {
                 // Grapheme-safe: raw byte slicing panicked mid-character
                 // on Devanagari/Bengali/Assamese input.
@@ -1286,7 +1298,6 @@ fn score_with_tfidf(
                 }
             })
             .collect();
-        results.truncate(query.limit as usize);
         return results;
     }
 
@@ -1829,6 +1840,20 @@ mod migrated_readpath_tests {
         let bytes =
             read_migrated_document_content(&root_s, "synth-notes", &vault).expect("content");
         assert!(String::from_utf8(bytes).unwrap().contains("turmeric"));
+    }
+
+    #[test]
+    fn memory_browse_filters_and_orders_before_truncation() {
+        let mut rows = vec![];
+        for n in 0..60 {
+            rows.push((format!("{n}"), String::new(), String::new(), "memory".into(), "2026-01-01T12:00:00Z".into()));
+        }
+        rows.push(("later".into(), String::new(), String::new(), "message".into(), "2027-03-01T12:00:00Z".into()));
+        rows.push(("latest".into(), String::new(), String::new(), "memory".into(), "2026-12-31T12:00:00+05:30".into()));
+        let q = MemorySearchQuery { query: "*".into(), memory_types: vec!["memory".into()], limit: 1, min_relevance: 0.0 };
+        let page = score_with_tfidf(&q, rows, "");
+        assert_eq!(page.len(), 1);
+        assert_eq!(page[0].id, "latest");
     }
 
     #[test]

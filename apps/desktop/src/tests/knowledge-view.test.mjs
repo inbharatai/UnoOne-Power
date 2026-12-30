@@ -595,7 +595,8 @@ const passingView = (over = {}) => baseView({
 test('MemoryExplorer: the search box is live — debounced typing issues search_memories with the typed query; empty means wildcard', async t => {
   const memories = [{ id: 'm1', memory_type: 'Knowledge', title: 'Kelvin offset', preview: 'Add 273.15', relevance: 1, created_at: '2026-10-01T00:00:00Z' }];
   const ui = await mount(t, { component: 'memory', memories });
-  assert.deepEqual(ui.commandsCalled(), ['detect_vault', 'search_memories']);
+  await ui.click(ui.button('Vault search'));
+  assert.deepEqual(ui.commandsCalled(), ['recall_chat_memory', 'detect_vault', 'search_memories']);
   const base = { memory_types: [], limit: 50, min_relevance: 0 };
   assert.deepEqual(ui.ipc('search_memories'), [{ query: { query: '*', ...base }, vaultRoot: '/media/pocket/UNOONE' }]);
   assert.equal(ui.qa('.memory-card').length, 1, 'existing card look preserved');
@@ -630,6 +631,7 @@ test('MemoryExplorer: a slow older search never overwrites the newer result', as
       },
     },
   });
+  await ui.click(ui.button('Vault search'));
   const input = ui.byLabel('Search memories');
   await ui.type(input, 'kel');
   await ui.wait(350);
@@ -2719,4 +2721,95 @@ test('reviewed removal carries the displayed revision and current owner scope',a
  await ui.click(ui.q('#kn-tab-sources'));await ui.click(ui.kn('pref-remove'));
  assert.deepEqual(ui.ipc('learning_preference_remove'),[]);await ui.click(ui.button('Confirm remove'));
  assert.deepEqual(ui.ipc('learning_preference_remove'),[{prefId:`${id}|${scope}`}]);
+});
+
+const savedExchange = {
+  id: 'latest', timestamp: new Date(2026, 1, 1, 14, 30).toISOString(), session_id: '4ac30ea7-7814-4895-acd1-9ff473555c45',
+  user_message: 'What is 17 plus 25?', assistant_message: '42',
+};
+
+test('Memory opens saved exchanges first, locally dated, and reopens the exact original chat', async t => {
+  let opened;
+  const ui = await mount(t, { component: 'memory', props: { onOpenThread: id => { opened = id; } },
+    commands: { recall_chat_memory: () => ({ turns: [savedExchange], more: false }) } });
+  assert.deepEqual(ui.commandsCalled(), ['recall_chat_memory']);
+  assert.deepEqual(ui.ipc('recall_chat_memory')[0], { limit: 25, browse: { query: '', before: null } });
+  assert.equal(ui.q('h3').textContent, savedExchange.user_message);
+  assert.equal(ui.q('.saved-exchange p').textContent, '42');
+  assert.match(ui.q('time').textContent, / · /);
+  assert.equal(ui.q('time').getAttribute('datetime'), savedExchange.timestamp);
+  assert.equal(ui.text().includes(savedExchange.session_id), false);
+  await ui.click(ui.button('Open chat'));
+  assert.equal(opened, savedExchange.session_id);
+});
+
+test('Memory searches older replies, supports paging and discards stale results', async t => {
+  let release;
+  const slow = new Promise(resolve => { release = resolve; });
+  const ui = await mount(t, { component: 'memory', commands: {
+    recall_chat_memory: ({ browse: {query, before} }) => {
+      if (query === 'old') return slow;
+      if (before) return { turns: [{ ...savedExchange, id: 'earlier', assistant_message: 'Earlier: ' + query }], more: false };
+      return { turns: [{ ...savedExchange, user_message: query || 'Most recent' }], more: true };
+    },
+  } });
+  const input = ui.byLabel('Search questions and replies');
+  await ui.type(input, 'old');
+  await ui.wait(380);
+  await ui.type(input, ' दिल्ली ');
+  await ui.wait(380);
+  assert.equal(ui.q('h3').textContent, 'दिल्ली');
+  release({ turns: [], more: false });
+  await ui.flush();
+  assert.equal(ui.q('h3').textContent, 'दिल्ली');
+  await ui.click(ui.button('Older exchanges'));
+  assert.deepEqual(ui.ipc('recall_chat_memory').at(-1).browse, { query: 'दिल्ली', before: 'latest' });
+  assert.equal(ui.q('.saved-exchange p').textContent, 'Earlier: दिल्ली');
+  await ui.click(ui.button('Newer exchanges'));
+  assert.equal(ui.q('h3').textContent, 'दिल्ली');
+  assert.deepEqual(ui.commandsCalled().filter(c => c !== 'recall_chat_memory'), []);
+});
+
+test('Memory refreshes after a completed turn and keeps the vault activity view separate', async t => {
+  let turns = [];
+  const ui = await mount(t, { component: 'memory', memories: [
+    { id:'record', title:'raw-id', memory_type:'memory', created_at:'1800000000', preview:'{"kind":"imported_skill","name":"calendar","internal":"hidden"}' },
+  ], commands: { recall_chat_memory: () => ({ turns, more: false }) } });
+  assert.match(ui.text(), /No saved conversations/);
+  turns = [{ ...savedExchange, assistant_message: 'A'.repeat(600) }];
+  await ui.click(ui.button('Refresh'));
+  assert.equal(ui.q('h3').textContent, savedExchange.user_message);
+  await ui.click(ui.button('Read full exchange'));
+  assert.equal(ui.button('Show less').getAttribute('aria-expanded'), 'true');
+  await ui.click(ui.button('Vault search'));
+  assert.match(ui.text(), /Installed skill/);
+  assert.match(ui.text(), /calendar/);
+  assert.doesNotMatch(ui.text(), /internal|raw-id|17 plus 25|Invalid Date/);
+  await ui.click(ui.button('Conversations'));
+  assert.equal(ui.q('h3').textContent, savedExchange.user_message);
+});
+
+test('Memory does not display stale messages when the vault becomes unavailable', async t => {
+  let unlocked = true;
+  const ui = await mount(t, { component: 'memory', commands: {
+    recall_chat_memory: () => { if (!unlocked) throw new Error('private path'); return { turns: [savedExchange], more:false }; },
+  } });
+  unlocked = false;
+  await ui.click(ui.button('Refresh'));
+  assert.match(ui.q('[role="alert"]').textContent, /unlocked/);
+  assert.doesNotMatch(ui.text(), /private path|17 plus 25/);
+});
+
+test('Memory follows new chat commits while open and retains the active filter', async t => {
+  let turns = [];
+  const ui = await mount(t, { component: 'memory', props: { revision: 0 },
+    commands: { recall_chat_memory: () => ({ turns, more: false }) } });
+  await ui.type(ui.byLabel('Search questions and replies'), '25');
+  await ui.wait(380);
+  assert.match(ui.text(), /No saved questions/);
+  turns = [{ ...savedExchange, timestamp: new Date().toISOString() }];
+  await ui.updateProps({ revision: 1 });
+  assert.equal(ui.ipc('recall_chat_memory').at(-1).browse.query, '25');
+  assert.match(ui.q('time').textContent, /Today · /);
+  assert.equal(ui.q('h3').textContent, savedExchange.user_message);
 });

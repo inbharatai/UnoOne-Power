@@ -822,7 +822,7 @@ function MainApp() {
       case 'datacontrols':
         return <DataControlsView />;
       case 'memory':
-        return <MemoryExplorer />;
+        return <MemoryExplorer onOpenThread={handleOpenThread} revision={threadsDirty} />;
       case 'vault':
         return <VaultView onLock={handleLock} />;
       case 'model':

@@ -226,6 +226,8 @@ export interface ChatMemoryTurn {
 }
 
 /// One semantic recall hit: the turn content plus its cosine score.
+export type SavedExchange = Pick<ChatMemoryTurn, 'timestamp' | 'session_id' | 'user_message' | 'assistant_message'> & { id: string };
+
 export interface SemanticRecallItem {
   turn: ChatMemoryTurn;
   score: number;
@@ -1121,6 +1123,10 @@ export const tauriApi = {
       session_id: sessionId,
       user_message: userMessage,
       assistant_message: assistantMessage,
+    }),
+  browseChats: (query: string, before: string | null) =>
+    invoke<{ turns: SavedExchange[]; more: boolean }>('recall_chat_memory', {
+      limit: 25, browse: { query, before },
     }),
   recallChatMemory: (limit = 30) =>
     invoke<{ turns: ChatMemoryTurn[] }>('recall_chat_memory', { limit }),

@@ -3138,6 +3138,7 @@ async fn save_chat_turn(
 #[tauri::command]
 async fn recall_chat_memory(
     limit: Option<u32>,
+    browse: Option<chat_memory::BrowseChats>,
     state: tauri::State<'_, DesktopVaultState>,
 ) -> Result<serde_json::Value, String> {
     let vault = state.vault.clone();
@@ -3154,6 +3155,9 @@ async fn recall_chat_memory(
             .lock()
             .map_err(|e| format!("State lock error: {}", e))?;
         let vault = vault_opt.as_ref().ok_or("Vault is not unlocked")?;
+        if let Some(page) = browse {
+            return Ok(chat_memory::browse_chats(&vault_root, vault, page, limit));
+        }
         let turns = chat_memory::recall_chat_turns(&vault_root, vault, limit);
         crate::boot_trace::mark_detail(
             "chat memory: recall",

@@ -1055,11 +1055,15 @@ export function ChatView({ onOpenModels, onOpenProviders, active = true, session
   const stopRequested = visibleRun?.stopping ?? false;
   const anyGenerating = runs.current.size !== 0;
   const [policy, setPolicy] = useState<BridgeView | null>(null);
+  const [checkingRoute, setCheckingRoute] = useState(false);
   const showBridge = !!onOpenProviders && (smartBridgeUi || labControls);
   useEffect(() => {
     let current = true;
     setPolicy(null);
-    if (active && showBridge) void readBridge(invoke).then(v => { if (current) setPolicy(v); });
+    setCheckingRoute(active && showBridge);
+    if (active && showBridge) void readBridge(invoke).then(v => {
+      if (current) { setPolicy(v); setCheckingRoute(false); }
+    });
     return () => { current = false; };
   }, [active, showBridge, runChanges]);
   const wasGeneratingRef = useRef(false);
@@ -3071,7 +3075,7 @@ Open Settings → Connectors and personal and use "Connect read-only with Google
           {cloudMode && <small data-testid="cloud-send-guidance">Provider requests can use standing approvals. Review what tools may share before enabling them.</small>}
           {showBridge && <button type="button" className="resident-label" onClick={onOpenProviders}
             disabled={anyGenerating} title="Choose Local, Cloud or Hybrid and connect your API key. The selected Cloud provider is checked at send time. Device, browser, or local work needs Hybrid.">
-            {bridgeChip(policy, residentName, modelStatus === 'loaded', fullAccess && !personalMode)} ›
+            {checkingRoute ? 'Providers · checking route…' : bridgeChip(policy, residentName, modelStatus === 'loaded', fullAccess && !personalMode)} ›
           </button>}
           {modelStatus === 'loaded' && onOpenModels && !showBridge && <button className="resident-label" onClick={onOpenModels} title="Manage models. This is the local server, not the route of every reply.">
             {residentName ? `Local model · ${residentName}` : 'Manage models'} <span aria-hidden="true">›</span>
