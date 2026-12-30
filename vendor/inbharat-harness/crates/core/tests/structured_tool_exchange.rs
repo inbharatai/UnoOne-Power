@@ -168,6 +168,7 @@ impl PermissionProvider for Permission {
 fn setup(
     cancel: bool,
     duplicate: bool,
+    failed_call_writes: bool,
 ) -> (
     inbharat_harness_core::Harness,
     Arc<Fixture>,
@@ -184,8 +185,21 @@ fn setup(
         .permission_provider(Arc::new(Permission))
         .register_model(f.clone())
         .unwrap();
+    if failed_call_writes {
+        b = b
+            .confirmation_provider(Arc::new(inbharat_harness_core::providers::StaticConfirmationProvider {
+                outcome: inbharat_harness_core::providers::ConfirmationOutcome::AllowedOnce,
+            }))
+            .sandbox_provider(Arc::new(inbharat_harness_core::providers::LocalFenceSandboxProvider {
+                granted: CapabilitySet::from_slice(&[Capability::Model, Capability::FileRead, Capability::FileWrite]),
+            }));
+    }
     for name in ["test.success", "test.denied", "test.failed"] {
-        let mut m = ReadFileTool::default().manifest().clone();
+        let mut m = if failed_call_writes && name == "test.failed" {
+            inbharat_harness_core::tools::WriteFileTool::default().manifest().clone()
+        } else {
+            ReadFileTool::default().manifest().clone()
+        };
         m.id = name.into();
         b = b
             .register_tool(Arc::new(ToolFixture {
@@ -209,7 +223,7 @@ fn options() -> RunOptions {
 #[test]
 fn structured_exchange_fails_closed_before_any_provider_or_tool() {
     for (cancel, duplicate) in [(false, false), (true, false), (false, true)] {
-        let (h, f, executed) = setup(cancel, duplicate);
+        let (h, f, executed) = setup(cancel, duplicate, false);
         let mut session = inbharat_harness_core::Session::in_memory().unwrap();
         let count = session.events().len();
         let error = h.run_in_session(&mut session, "assembled private context", &options(), &CancellationToken::new()).unwrap_err();
@@ -227,7 +241,7 @@ impl inbharat_harness_core::runtime::StructuredRunAuthorizer for HostAuthorizati
 #[test]
 fn authorized_duplicate_or_cancelled_batch_never_dispatches() {
  for (cancel,duplicate) in [(true,false),(false,true)] {
-  let (h,f,executed)=setup(cancel,duplicate);let options=options();
+  let (h,f,executed)=setup(cancel,duplicate,false);let options=options();
   let mut session=inbharat_harness_core::Session::in_memory().unwrap();let prompt="current structured C";
   let binding=h.bind_structured_run(&session,prompt,prompt,&options).unwrap();
   assert!(h.run_structured_in_session(&mut session,prompt,&options,&CancellationToken::new(),binding,&HostAuthorization).is_err());
@@ -236,10 +250,27 @@ fn authorized_duplicate_or_cancelled_batch_never_dispatches() {
 }
 #[test]
 fn authorized_effect_error_stops_after_prior_success_and_denial() {
- let (h,f,executed)=setup(false,false);let options=options();
+ let (h,f,executed)=setup(false,false,true);let mut options=options();
+ options.capabilities=CapabilitySet::from_slice(&[Capability::Model,Capability::FileRead,Capability::FileWrite]);
  let mut session=inbharat_harness_core::Session::in_memory().unwrap();let prompt="current structured A";
  let binding=h.bind_structured_run(&session,prompt,prompt,&options).unwrap();
  let error=h.run_structured_in_session(&mut session,prompt,&options,&CancellationToken::new(),binding,&HostAuthorization).unwrap_err();
  assert_eq!(error.operation,"model.structured.effect");assert_eq!(f.calls.load(Ordering::SeqCst),1);
  assert_eq!(executed.load(Ordering::SeqCst),2);
+}
+
+#[test]
+fn authorized_read_error_reports_failed_call_and_continues() {
+    let (h, f, executed) = setup(false, false, false);
+    let options = options();
+    let mut session = inbharat_harness_core::Session::in_memory().unwrap();
+    let prompt = "current structured A";
+    let binding = h.bind_structured_run(&session, prompt, prompt, &options).unwrap();
+    // The second model request also checks verified, denied and failed statuses.
+    let result = h.run_structured_in_session(
+        &mut session, prompt, &options, &CancellationToken::new(), binding, &HostAuthorization,
+    ).unwrap();
+    assert_eq!(f.calls.load(Ordering::SeqCst), 2);
+    assert_eq!(executed.load(Ordering::SeqCst), 2);
+    assert!(result.output.contains("verified result"));
 }

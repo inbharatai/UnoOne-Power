@@ -41,7 +41,7 @@ impl ModelProvider for Probe {
             },
             (Scenario::Batch,0) => {
                 for id in ["first","second"] {
-                    sink(ModelChunk::ToolCall {block:0,call_id:id.into(),tool_id:"test.read".into(),arguments:"{}".into()})?;
+                    sink(ModelChunk::ToolCall {block:0,call_id:id.into(),tool_id:"test.write".into(),arguments:"{}".into()})?;
                 }
                 Ok(StructuredReply {response:reply("",FinishReason::ToolCalls).response,identities:vec![
                     WireCallIdentity {call_id:"first".into(),item_id:None,signature:None},
@@ -212,13 +212,23 @@ impl Tool for SizedTool {
 fn verifier_and_output_errors_after_first_effect_stop_the_batch_unconfirmed() {
  for mode in ["verify","manifest","budget"] {
   let p=Arc::new(Probe{calls:Mutex::new(vec![]),scenario:Scenario::Batch});let count=Arc::new(AtomicUsize::new(0));
-  let mut manifest=ReadFileTool::default().manifest().clone();manifest.id="test.read".into();
+  // Simulate a write without touching disk. A read-only failure is recoverable.
+  let mut manifest=inbharat_harness_core::tools::WriteFileTool::default().manifest().clone();
+  manifest.id="test.write".into();
   if mode=="manifest" {manifest.max_output_bytes=8;}
   let size=if mode=="budget" {2000} else {32};
   let mut builder=HarnessBuilder::local_embedded(std::env::temp_dir()).unwrap().permission_provider(Arc::new(Allow))
+        .confirmation_provider(Arc::new(inbharat_harness_core::providers::StaticConfirmationProvider {
+            outcome: inbharat_harness_core::providers::ConfirmationOutcome::AllowedOnce,
+        }))
+        .sandbox_provider(Arc::new(inbharat_harness_core::providers::LocalFenceSandboxProvider {
+            granted: CapabilitySet::from_slice(&[Capability::Model, Capability::FileWrite]),
+        }))
     .register_model(p.clone()).unwrap().register_tool(Arc::new(SizedTool{manifest,count:count.clone(),size})).unwrap();
   if mode=="verify" {builder=builder.verification_provider(Arc::new(RejectVerifier));}
-  let h=builder.build();let mut o=options();if mode=="budget" {let mut b=inbharat_harness_core::BudgetLimits::for_level(ExecutionLevel::L2);b.max_output_bytes=512;o.budget=Some(b);}
+  let h=builder.build();let mut o=options();
+  o.capabilities=CapabilitySet::from_slice(&[Capability::Model,Capability::FileWrite]);
+  if mode=="budget" {let mut b=inbharat_harness_core::BudgetLimits::for_level(ExecutionLevel::L2);b.max_output_bytes=512;o.budget=Some(b);}
   let mut session=inbharat_harness_core::Session::in_memory().unwrap();let prompt="inspect target";let b=h.bind_structured_run(&session,prompt,prompt,&o).unwrap();
   let err=h.run_structured_in_session(&mut session,prompt,&o,&CancellationToken::new(),b,&gate(true)).unwrap_err();
   assert_eq!(err.operation,"model.structured.effect","{mode}");assert_eq!(count.load(Ordering::SeqCst),1,"{mode}");

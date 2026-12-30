@@ -3439,7 +3439,12 @@ mod tests {
     #[test]
     fn overbudget_plan_rejects() {
         let registry = registry_with();
-        // L2 budget: 8 steps / 12 tool calls. Build 9 math steps — over steps.
+        // Exercise a tighter per-run budget independently of the L2 defaults.
+        let budget = BudgetLimits {
+            max_steps: 8,
+            max_tool_calls: 12,
+            ..BudgetLimits::for_level(ExecutionLevel::L2)
+        };
         let mut steps = String::new();
         for i in 1..=9 {
             steps.push_str(&format!(
@@ -3456,7 +3461,7 @@ mod tests {
             &registry,
             ExecutionLevel::L2,
             &CapabilitySet::from_slice(&[Capability::Model]),
-            &BudgetLimits::for_level(ExecutionLevel::L2),
+            &budget,
             "anchor here",
         );
         assert!(!review.is_approved());
