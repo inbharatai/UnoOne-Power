@@ -49,6 +49,7 @@ export function SettingsView({ vaultRoot, onAutoLockChanged }: SettingsViewProps
   const [windowsUnlock, setWindowsUnlock] = useState(false);
   const [recoveryEnrolled, setRecoveryEnrolled] = useState(false);
   const [windowsResetAvailable, setWindowsResetAvailable] = useState(false);
+  const [requestWindows, setRequestWindows] = useState(false);
   const [winPassword, setWinPassword] = useState('');
   const [enrollPassword, setEnrollPassword] = useState('');
   const [enrolledPhrase, setEnrolledPhrase] = useState<string[] | null>(null);
@@ -147,6 +148,7 @@ export function SettingsView({ vaultRoot, onAutoLockChanged }: SettingsViewProps
       const result = await tauriApi.enableWindowsUnlock(winPassword);
       if (!result.success) throw new Error(result.error || 'Password did not match');
       setWindowsUnlock(true);
+      setRequestWindows(false);
       setWinPassword('');
       setWinMsg('Windows unlock is on — the app now opens without the password while this Windows account is signed in.');
     } catch (e) {
@@ -444,9 +446,15 @@ export function SettingsView({ vaultRoot, onAutoLockChanged }: SettingsViewProps
                   <label style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
                     <input
                       type="checkbox" aria-label="Unlock with Windows"
-                      checked={windowsUnlock}
+                      checked={windowsUnlock || requestWindows}
                       disabled={securityBusy !== null}
-                      onChange={e => { if (e.target.checked) { setWinPassword(''); setWinMsg(''); setRecMsg(''); setSecurityError(''); } else { void disableWindowsUnlockNow(); } }}
+                      onChange={e => {
+                        if (windowsUnlock) { void disableWindowsUnlockNow(); return; }
+                        setRequestWindows(e.target.checked);
+                        setWinPassword(''); setRecMsg(''); setSecurityError('');
+                        setWinMsg(e.target.checked ? '· Confirm your password below to finish' : '');
+                        if (e.target.checked) document.getElementById('windows-unlock-password')?.focus();
+                      }}
                       style={{ width: '16px', height: '16px' }}
                     />
                   </label>

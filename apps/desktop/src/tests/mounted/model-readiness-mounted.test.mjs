@@ -8,6 +8,7 @@ test('initial readiness performs reads only; selecting a missing asset is not lo
   assert.doesNotMatch(h.text(), /manifest-verified/);
   await h.click([...h.container.querySelectorAll('.recording-item')][1]);
   assert.match(h.text(), /Missing on disk/);
+  assert.ok(h.button('Switch model').disabled);
   assert.match(h.text(), /Another or unidentified model loaded/);
   await h.click(h.button('Refresh observations'));
   assert.match(h.text(), /Selection: \/two.gguf/);
@@ -20,13 +21,14 @@ test('refresh lists a newly dropped user GGUF and explains its safe load path', 
   const h = await mount(t, {
     list_models: () => customModelAdded ? [model('/one.gguf'), custom] : [model('/one.gguf')],
   });
-  assert.match(h.text(), /MODELS\\DESKTOP/);
+  assert.ok(h.container.querySelector('[aria-label="Local model path"]'));
+  assert.match(h.text(), /Choose any GGUF file or folder on this PC/);
   assert.doesNotMatch(h.text(), /custom-model/);
   customModelAdded = true;
   await h.click(h.button('Refresh models'));
   assert.match(h.text(), /custom-model/);
   assert.match(h.text(), /User GGUF · Q4_K_M/);
-  assert.match(h.text(), /Load it first, then choose whether to start it automatically/);
+  assert.match(h.text(), /Automatic startup is optional and requires a successful load/);
   assert.ok(h.calls.some(call => call.command === 'list_models'));
   assert.ok(h.calls.every(call => call.command !== 'start_model_server'));
 });
@@ -83,13 +85,14 @@ test('the start report names the running model on the pill and badges the card',
 });
 test('a model switch labels the requested target separately from the still-serving model', async t => {
   const h = await mount(t, {
+    list_models: () => [model('/one.gguf'), model('/two.gguf')],
     detect_vault: () => ({ detected: true, storage_kind: 'local', vault_root: '/existing/vault' }),
     get_model_setup_assessment: () => ({ schema_version: 1, catalog_state: 'ready', eligible_now: true, assets_ready: true, reason: '', decisions: [], device: { backends: [] }, local_models: [] }),
     start_model_server: () => new Promise(() => {}),
   });
   const cards = [...h.container.querySelectorAll('.recording-item')];
   await h.click(cards[1]);
-  await h.click(h.button('Load Model'));
+  await h.click(h.button('Switch model') ?? h.button('Load Model'));
   assert.match(h.text(), /LOADING · target \/two\.gguf · current \/one\.gguf still serving/);
   assert.match(cards[0].textContent, /Still serving/);
   assert.match(cards[1].textContent, /Starting target/);
@@ -101,7 +104,7 @@ test('manual Load Model remains available with Cloud-only SmartBridge mode', asy
   const h = await mount(t, {
     smartbridge_settings: ({ request }) => {
       assert.deepEqual(request, { action: 'view' });
-      return { mode: 'cloud', provider: 'openai', model: 'fixture-cloud', configured: true,
+      return { mode: 'cloud', provider: 'openrouter', model: 'fixture-cloud', configured: true,
         authorized: true, dispatch_enabled: true };
     },
     get_model_status: () => started ? 'LOADED' : 'NOT_LOADED',
@@ -110,12 +113,13 @@ test('manual Load Model remains available with Cloud-only SmartBridge mode', asy
   });
   assert.equal(h.calls.filter(call => call.command === 'start_model_server').length, 0);
   await h.click(h.container.querySelector('.recording-item'));
-  await h.click(h.button('Load Model'));
+  await h.click(h.button('Switch model') ?? h.button('Load Model'));
   assert.equal(h.calls.filter(call => call.command === 'start_model_server').length, 1);
   assert.equal(started, true);
 });
 test('a failed legacy/package replacement keeps the healthy incumbent visible', async t => {
   const h = await mount(t, {
+    list_models: () => [model('/one.gguf'), model('/two.gguf')],
     detect_vault: () => ({ detected: true, storage_kind: 'removable', vault_root: '/existing/vault' }),
     get_model_status: () => 'LOADED',
     check_model_health: () => ({ model_id: '/one.gguf' }),
@@ -123,7 +127,7 @@ test('a failed legacy/package replacement keeps the healthy incumbent visible', 
   });
   const cards = [...h.container.querySelectorAll('.recording-item')];
   await h.click(cards[1]);
-  await h.click(h.button('Load Model'));
+  await h.click(h.button('Switch model') ?? h.button('Load Model'));
   assert.match(h.text(), /Selection: \/two\.gguf/);
   assert.match(h.text(), /LOADED · \/one\.gguf/);
   assert.match(h.text(), /replacement admission failed/);
@@ -131,13 +135,14 @@ test('a failed legacy/package replacement keeps the healthy incumbent visible', 
 });
 test('a failed replacement with no healthy serving model is reported as an error', async t => {
   const h = await mount(t, {
+    list_models: () => [model('/one.gguf'), model('/two.gguf')],
     detect_vault: () => ({ detected: true, storage_kind: 'removable', vault_root: '/existing/vault' }),
     get_model_status: () => 'NOT_LOADED',
     check_model_health: () => ({}),
     start_model_server: () => { throw new Error('candidate could not start'); },
   });
   await h.click([...h.container.querySelectorAll('.recording-item')][1]);
-  await h.click(h.button('Load Model'));
+  await h.click(h.button('Switch model') ?? h.button('Load Model'));
   assert.match(h.text(), /\bERROR\b/);
   assert.match(h.text(), /candidate could not start/);
   assert.doesNotMatch(h.text(), /LOADED · \/one\.gguf/);
@@ -181,7 +186,7 @@ test('switching models restores the model profile instead of carrying a smaller 
     stop_model_server: () => undefined,
     check_model_health: () => ({ model_id: '/one.gguf' }),
   });
-  await h.click(h.button('Load Model'));
+  await h.click(h.button('Switch model') ?? h.button('Load Model'));
   assert.match(h.text(), /4,096 context · K cache q4_0 · V cache q4_0/);
   const cards = [...h.container.querySelectorAll('.recording-item')];
   await h.click(cards[1]);
@@ -198,7 +203,7 @@ test('Check Health does not replace or hide configuration and controls', async t
   const h = await mount(t, { check_model_health: () => ({ model_id: 'real-response-shape' }) });
   await h.click(h.button('Check Health'));
   assert.match(h.text(), /Health response \(not workflow qualification\)/);
-  assert.ok(h.button('Load Model'));
+  assert.ok(h.button('Switch model') ?? h.button('Load Model'));
   assert.ok(h.container.querySelector('#model-configuration'));
 });
 test('a cache staging response for a previous selection cannot label the new selection verified', async t => {
@@ -215,7 +220,7 @@ test('cache probe failures remain unknown and errors do not hide advanced contro
   const h = await mount(t, { model_cache_status: () => { throw new Error('no manifest'); }, check_model_health: () => { throw new Error('offline'); } });
   assert.match(h.text(), /Unknown \/ cache probe unavailable/);
   await h.click(h.button('Check Health'));
-  assert.ok(h.button('Load Model'));
+  assert.ok(h.button('Switch model') ?? h.button('Load Model'));
   assert.ok(h.container.querySelector('#model-configuration'));
 });
 test('source metadata renders as text, not markup or a verified-content badge', async t => {
@@ -258,7 +263,8 @@ test('signed fit and lightweight choices preserve native order, RAM evidence and
   assert.match(h.text(), /Selected: \/two.gguf/);
   assert.match(h.text(), /LOADED · \/one.gguf/);
   assert.equal(h.calls.some(c => /^(start|stop)_model_server$/.test(c.command)), false);
-  assert.equal(h.container.querySelectorAll('details select[aria-label],details input[aria-label]').length, 7);
+  assert.equal(h.container.querySelectorAll('details select[aria-label],details input[aria-label]:not([aria-label="Local model path"])').length, 7);
+  assert.ok(h.container.querySelector('[aria-label="Local model path"]'));
 });
 
 test('a signed suggestion without an available inventory match is not offered or silently replaced', async t => {
@@ -280,7 +286,7 @@ test('adapter reload keeps requested context/KV across a multi-tier round trip',
     start_model_server: () => 1234, stop_model_server: () => undefined,
     check_model_health: () => ({ model_id: paths[0] }),
   });
-  await h.click(h.button('Load Model'));
+  await h.click(h.button('Switch model') ?? h.button('Load Model'));
   const sent = h.calls.find(c => c.command === 'start_model_server').args.config;
   assert.deepEqual(sent, { ...requested, ...adapter, mmproj_path: undefined });
   for (const i of [1, 2, 3, 0]) await h.click(h.container.querySelectorAll('.recording-item')[i]);
@@ -312,14 +318,14 @@ test('accepted adapter on A survives loading B and returns only to A with reques
   });
   const cards = () => h.container.querySelectorAll('.recording-item');
   await h.click(cards()[1]);
-  await h.click(h.button('Load Model'));
+  await h.click(h.button('Switch model') ?? h.button('Load Model'));
   const firstLoad = h.calls.filter(call => call.command === 'start_model_server')[0].args.config;
   assert.equal(firstLoad.model_path, '/two.gguf');
   assert.equal(firstLoad.lora_adapter_path, undefined, 'A adapter must not attach to B');
   assert.equal(firstLoad.lora_adapter_sha256, undefined);
   assert.equal(firstLoad.lora_base_sha256, undefined);
   await h.click(cards()[0]);
-  await h.click(h.button('Load Model'));
+  await h.click(h.button('Switch model') ?? h.button('Load Model'));
   const secondLoad = h.calls.filter(call => call.command === 'start_model_server')[1].args.config;
   assert.equal(secondLoad.model_path, '/one.gguf');
   assert.deepEqual({ lora_adapter_path: secondLoad.lora_adapter_path,
@@ -365,14 +371,14 @@ test('cached A adapter survives B then reloads only through A verified cache ali
   const cards = () => h.container.querySelectorAll('.recording-item');
   await h.flush();
   await h.click(cards()[1]);
-  await h.click(h.button('Load Model'));
+  await h.click(h.button('Switch model') ?? h.button('Load Model'));
   const firstLoad = h.calls.filter(call => call.command === 'start_model_server')[0].args.config;
   assert.equal(firstLoad.model_path, '/two.gguf');
   assert.equal(firstLoad.lora_adapter_path, undefined);
   assert.equal(firstLoad.lora_adapter_sha256, undefined);
   assert.equal(firstLoad.lora_base_sha256, undefined);
   await h.click(cards()[0]);
-  await h.click(h.button('Load Model'));
+  await h.click(h.button('Switch model') ?? h.button('Load Model'));
   const secondLoad = h.calls.filter(call => call.command === 'start_model_server')[1].args.config;
   assert.equal(secondLoad.model_path, cacheA);
   assert.deepEqual({ lora_adapter_path: secondLoad.lora_adapter_path,
@@ -388,6 +394,8 @@ test('first chat selection skips encoders and keeps text-only across switches', 
   const chat = { ...model('/chat.gguf'), user_provided: true, mmproj_path: '/clip.gguf', mmproj_candidates: ['/clip.gguf'] };
   const h = await mount(t, {
     get_model_config: () => ({ ...config, model_path: '' }),
+    get_model_status: () => 'NOT_LOADED',
+    check_model_health: () => ({}),
     list_models: () => [{ ...model('/encoder.gguf'), artifact_role: 'embedding_or_ranking' }, chat, model('/other.gguf')],
   });
   const projector = () => h.container.querySelector('[aria-label="Vision projector"]');
@@ -406,6 +414,73 @@ test('refresh drops a stale projector even if its file still exists', async t =>
   });
   current = '/new.gguf';
   await h.click(h.button('Refresh models'));
-  await h.click(h.button('Load Model'));
+  await h.click(h.button('Switch model') ?? h.button('Load Model'));
   assert.equal(h.calls.find(c => c.command === 'start_model_server').args.config.mmproj_path, undefined);
+});
+
+const pc = {
+  total: 24 * 2**30, available: 17 * 2**30, free: 30 * 2**30, runtime: true,
+  choices: [
+    {id:'e4b', min_ram:8, fits:true, comfortable:true, bytes:5968723904, present:false},
+    {id:'12b', min_ram:16, fits:true, comfortable:true, bytes:7837647488, present:false},
+  ],
+};
+
+async function smartDeploy(t, device = pc, install) {
+  let items = [];
+  let running = '';
+  return mount(t, {
+    detect_vault: () => ({ detected: true, storage_kind: 'local', vault_root: '/existing/vault' }),
+    list_models: () => items,
+    get_model_status: () => running ? 'LOADED' : 'NOT_LOADED',
+    check_model_health: () => ({ model_id: running }),
+    get_model_setup_assessment: () => ({ catalog_state:'UNCONFIGURED', decisions:[], device:{backends:[]}, local_models:[] }),
+    desktop_model_choices: () => device,
+    install_desktop_models: ({ids}) => {
+      if (install) return install();
+      items = ids.map(id => ({ ...model('/' + id + '.gguf'), user_provided:true }));
+      return items;
+    },
+    start_model_server: ({config}) => { running = config.model_path; return 54000; },
+  }, () => React.createElement(ModelManager, { setup:'local' }));
+}
+
+for (const ids of [['e4b'], ['12b'], ['12b','e4b']]) {
+  test('SmartDeploy installs only the checked models and starts one: ' + ids.join(' + '), async t => {
+    const h = await smartDeploy(t);
+    assert.match(h.text(), /Gemma 4 12B · Recommended/);
+    assert.ok(!h.calls.some(c => c.command === 'install_desktop_models'));
+    for (const id of ids) await h.click(h.container.querySelector('input[aria-label="Gemma 4 ' + id.toUpperCase() + '"]'));
+    const go = [...h.container.querySelectorAll('button')].find(b => /^Install [0-9]/.test(b.textContent));
+    assert.equal(go?.disabled, false);
+    await h.click(go);
+    assert.deepEqual(h.calls.filter(c => c.command === 'install_desktop_models').map(c => c.args.ids), [ids]);
+    assert.deepEqual(h.calls.filter(c => c.command === 'start_model_server').map(c => c.args.config.model_path), ['/' + ids[0] + '.gguf']);
+    assert.ok(!h.calls.some(c => c.command === 'local_startup_preference' && c.args.enabled));
+  });
+}
+
+test('SmartDeploy blocks a combined download without enough disk space', async t => {
+  const h = await smartDeploy(t, {...pc, free:10*2**30});
+  for (const el of h.container.querySelectorAll('input[aria-label^="Gemma 4"]')) await h.click(el);
+  assert.match(h.text(), /Choose one model or free up more space/);
+  assert.ok([...h.container.querySelectorAll('button')].find(b => /^Install [0-9]/.test(b.textContent))?.disabled);
+});
+
+test('SmartDeploy recommends E4B on a smaller PC and does not start failed downloads', async t => {
+  const h = await smartDeploy(t, {...pc, choices:[pc.choices[0], {...pc.choices[1],fits:false}]},
+    () => { throw new Error('Checksum mismatch'); });
+  assert.match(h.text(), /Gemma 4 E4B · Recommended/);
+  assert.ok(h.container.querySelector('input[aria-label="Gemma 4 12B"]').disabled);
+  await h.click(h.container.querySelector('input[aria-label="Gemma 4 E4B"]'));
+  await h.click([...h.container.querySelectorAll('button')].find(b => /^Install [0-9]/.test(b.textContent)));
+  assert.match(h.text(), /Checksum mismatch/);
+  assert.ok(!h.calls.some(c => c.command === 'start_model_server'));
+});
+
+test('SmartDeploy counts only the remaining download when resuming', async t => {
+  const h=await smartDeploy(t, {...pc, free:3*2**30, choices:[{...pc.choices[0],partial:5e9},pc.choices[1]]});
+  await h.click(h.container.querySelector('input[aria-label="Gemma 4 E4B"]'));
+  assert.match(h.text(), /Resume · 0.97 GB left/);
+  assert.equal(h.button('Install 0.97 GB and load Gemma 4 E4B')?.disabled,false);
 });

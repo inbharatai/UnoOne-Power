@@ -59,7 +59,7 @@ async function mount(t) {
 }
 
 const byokReview = {
-  id: 'review-1', provider: 'openai', model: 'fixture-model', maximum: null, cost_unknown: true,
+  id: 'review-1', provider: 'openrouter', model: 'fixture-model', maximum: null, cost_unknown: true,
   input_bytes_limit: 50000, input_token_limit: 12000, output_token_limit: 4096,
   payload: '{"input":"test"}',
 };
@@ -108,7 +108,7 @@ for(const invalid of [false,true]) test(`provider-managed review requires omitte
 });
 
 
-test('scoped review shows local action outside the collapsed payload before allowing once', async t => {
+test('scoped review shows local action alongside the expanded payload before allowing once', async t => {
   const listeners = await mount(t);
   const body = '{"model":"fixture-model","tools":[]}';
   const disclosure = 'Read one file in the approved folder; send only a yes/no match.';
@@ -116,7 +116,7 @@ test('scoped review shows local action outside the collapsed payload before allo
   const dialog=document.querySelector('[role="alertdialog"]');
   assert.ok([...dialog.querySelectorAll(':scope > p')].some(p=>p.textContent.includes(disclosure)));
   assert.equal(dialog.querySelector('pre').textContent,body);
-  assert.equal(dialog.querySelector('details').open,false);
+  assert.equal(dialog.querySelector('details').open,true);
   const allow=[...dialog.querySelectorAll('button')].find(button=>button.textContent==='Allow once');
   await act(async()=>allow.click());
   assert.deepEqual(globalThis.__cloudReviewCalls,[{command:'decide_cloud_once',args:{id:byokReview.id,allow:true}}]);

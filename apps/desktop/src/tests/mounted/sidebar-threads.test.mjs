@@ -4,8 +4,8 @@ import { mount } from '../assistant-harness.mjs';
 
 // Mounted production Sidebar tests (threads + grouped navigation, 2026-10-16).
 // No native IPC/Rust/model/vault — mockIPC doubles only. Sidebar issues no
-// IPC of its own beyond the pre-existing vault/assistant reads, so
-// commandsCalled() stays ['get_vault_status', 'assistant_list_items'] in
+// IPC of its own beyond the pre-existing vault read, so
+// commandsCalled() stays ['get_vault_status'] in
 // every test here.
 
 const thread = (id, title, updated_at) => ({
@@ -42,8 +42,8 @@ test('sidebar: thread rows render in the vault order with the active one selecte
   // Opening a row hands the thread id to App; it is not a navigation click.
   await ui.click(rows[0]);
   assert.equal(opened, '11112222-3333-4444-5555-666677778888');
-  assert.deepEqual(ui.commandsCalled(), ['get_vault_status', 'assistant_list_items']);
-  assert.equal(ui.listeners(), 1, 'only the Assistant badge listener remains; run events stay in Chat');
+  assert.deepEqual(ui.commandsCalled(), ['get_vault_status']);
+  assert.equal(ui.listeners(), 0, 'run events and decrypted items stay out of navigation');
 });
 
 test('sidebar: "New chat" fires the App gesture, not a navigation, when the handler exists', async t => {
@@ -56,7 +56,7 @@ test('sidebar: "New chat" fires the App gesture, not a navigation, when the hand
   await ui.click(ui.byTestId('chat-new'));
   assert.equal(newChatCount, 1);
   assert.deepEqual(navigated, [], 'New chat is a thread gesture, not a view switch');
-  assert.deepEqual(ui.commandsCalled(), ['get_vault_status', 'assistant_list_items']);
+  assert.deepEqual(ui.commandsCalled(), ['get_vault_status']);
 });
 
 test('sidebar: without handlers the rows degrade to the plain chat navigation (harness/fallback rule)', async t => {
@@ -91,7 +91,7 @@ test('sidebar: delete is two steps inside the row — confirm does the delete, c
   await ui.click(delButton());
   await ui.click(ui.button('Delete'));
   assert.deepEqual(deleted, ['99998888-7777-4444-5555-666677778888']);
-  assert.deepEqual(ui.commandsCalled(), ['get_vault_status', 'assistant_list_items'],
+  assert.deepEqual(ui.commandsCalled(), ['get_vault_status'],
     'Sidebar records the choice only; the vault delete is App/IPC work the sidebar does not issue');
 });
 
@@ -101,7 +101,7 @@ test('sidebar: an empty thread list shows the honest empty text, not a fake list
   assert.ok(empty, 'empty marker present');
   assert.match(empty.textContent, /Your chats will appear here\./);
   assert.equal(ui.byTestId('chat-thread-list'), null);
-  assert.deepEqual(ui.commandsCalled(), ['get_vault_status', 'assistant_list_items']);
+  assert.deepEqual(ui.commandsCalled(), ['get_vault_status']);
 });
 
 test('sidebar: no thread props at all renders no list rows (harness mounts unchanged)', async t => {
@@ -109,7 +109,7 @@ test('sidebar: no thread props at all renders no list rows (harness mounts uncha
   assert.equal(ui.byTestId('chat-thread-list'), null);
   assert.equal(ui.byTestId('chat-threads-empty'), null);
   assert.ok(ui.byTestId('chat-new'), 'New chat affordance always exists');
-  assert.equal(ui.listeners(), 1, 'no run-feed listeners are attached to the sidebar');
+  assert.equal(ui.listeners(), 0, 'no run-feed listeners are attached to the sidebar');
 });
 
 test('sidebar: a run-blocked thread disables its delete with an honest reason', async t => {
@@ -151,14 +151,14 @@ test('sidebar: groups default collapsed, rows still findable, and the choice per
 test('sidebar: Live Work stays inside Chat instead of a separate navigation destination', async t => {
   const ui = await mount(t, threadProps({}));
   // Live Work is shown on the active turn and the completed chat message.
-  for (const label of ['Chat', 'Assistant', 'Data Controls', 'Memory', 'Vault', 'Model', 'Knowledge', 'Accessibility', 'Capabilities', 'Hardware', 'Settings']) {
+  for (const label of ['Chat', 'Get started', 'Data Controls', 'Memory', 'Vault', 'Model', 'Knowledge', 'Accessibility', 'Capabilities', 'Hardware', 'Settings']) {
     assert.ok(
       ui.qa('.nav-item').some(el => el.textContent.trim() === label),
       `nav item "${label}" still present`
     );
   }
   assert.ok(!ui.qa('.nav-item').some(el => el.textContent.trim() === 'Live Work'));
-  assert.ok(ui.text().includes('Assistant'));
+  assert.ok(!ui.text().includes('Assistant'));
 });
 // Minimize the old chats (2026-10-16 owner request): one control collapses
 // the entire past-chat strip; the choice persists per device via storage.
@@ -179,7 +179,7 @@ test('sidebar: minimize control collapses the whole past-chat strip and can rest
   const rows = ui.qa('[data-testid="chat-thread-list"] > .nav-thread');
   assert.equal(rows.length, 2, 're-expanding restores the threads');
   assert.equal(ui.storage('unoone.chatThreadsOpen'), 'open');
-  assert.deepEqual(ui.commandsCalled(), ['get_vault_status', 'assistant_list_items']);
+  assert.deepEqual(ui.commandsCalled(), ['get_vault_status']);
 });
 
 test('sidebar: no minimize control with an empty chat list', async t => {
@@ -207,7 +207,7 @@ test('sidebar: new chat still fires while the past-chat strip is minimized', asy
   await ui.click(ui.byTestId('chat-new'));
   assert.equal(newChatCount, 1, 'New chat gesture still reaches App with the strip minimized');
   assert.deepEqual(navigated, [], 'and it is still not a view switch');
-  assert.deepEqual(ui.commandsCalled(), ['get_vault_status', 'assistant_list_items']);
+  assert.deepEqual(ui.commandsCalled(), ['get_vault_status']);
 });
 
 test('sidebar: agent run events do not create a separate execution-activity panel', async t => {
@@ -217,7 +217,7 @@ test('sidebar: agent run events do not create a separate execution-activity pane
   await ui.emit('agent-run', { run_id: 'run-abc', status: 'finished', at: '2026-10-17T09:01:00Z' });
   assert.equal(ui.byTestId('execution-activity'), null);
   assert.equal(ui.byTestId('run-feed-minimize'), null);
-  assert.deepEqual(ui.commandsCalled(), ['get_vault_status', 'assistant_list_items']);
+  assert.deepEqual(ui.commandsCalled(), ['get_vault_status']);
 });
 
 test('sidebar: icon rail keeps native button names and a route to Model', async t => {

@@ -1,3 +1,4 @@
+import { SmartDeploy } from './SmartDeploy';
 import { invoke as reviewIpc } from '@tauri-apps/api/core';
 import { labControls, smartBridgeUi } from '../lib/experimental';
 import { useState, useEffect, useRef } from 'react';
@@ -577,12 +578,12 @@ export function ModelManager({ onBackToChat, setup }: {
       });
     }
   };
-  const refreshModelInventory = async () => {
+  const refreshModelInventory = async (preferred?: ModelInfo) => {
     setRefreshingModels(true);
     setAssessment(null);
     try {
       assessmentSequence.current++;
-      const assessmentPromise = fetchAssessment().catch(() => null);
+      const assessmentPromise = localInstall ? fetchAssessment().catch(() => null) : Promise.resolve(null);
       const vaultInfo = await tauriApi.detectVault();
       const root = vaultInfo.detected ? vaultInfo.vault_root : '';
       if (!root) throw new Error('Unlock UnoOne storage before refreshing available models.');
@@ -598,7 +599,13 @@ export function ModelManager({ onBackToChat, setup }: {
       setCardCache({});
       const selected = selectionRef.current;
       const current = modelList.find(model => model.path === selected && chatSelectable(model));
-      if (!current) {
+      const choice = preferred && modelList.find(m => sameModelPath(m.path, preferred.path) && m.available && chatSelectable(m));
+      if (choice) {
+        setSelectedModelPath(choice.path);
+        setCacheStatus(null);
+        setConfig(prev => prev && ({ ...(modelConfigProfiles.current[choice.path] ?? modelConfigDefaults.current ?? prev),
+          model_path: choice.path, mmproj_path: selectedProjector(choice, modelConfigProfiles.current[choice.path]) }));
+      } else if (!current) {
         setSelectedModelPath('');
         setCacheStatus(null);
       } else {
@@ -633,7 +640,7 @@ export function ModelManager({ onBackToChat, setup }: {
       const added = await reviewIpc<ModelInfo[]>('register_user_model', { path });
       setUserModelNote(`Added ${added.length} model${added.length === 1 ? '' : 's'} to SmartDeploy.`);
       setUserModelPath('');
-      await refreshModelInventory();
+      await refreshModelInventory(added.find(chatSelectable));
     } catch (e: unknown) {
       setUserModelNote(e instanceof Error ? e.message : String(e));
     } finally {
@@ -677,6 +684,142 @@ export function ModelManager({ onBackToChat, setup }: {
     return [{ choice, report, item: matches[0] }];
   }) : [];
   const selected = models.find(m => m.path === selectedModelPath && chatSelectable(m));
+  const [preferenceRevision, setPreferenceRevision] = useState(0);
+  const loadSelected = async (remember: boolean, installed?: ModelInfo) => {
+    const selected = installed ?? models.find(m => m.path === selectionRef.current && chatSelectable(m));
+    const selectedModelPath = selected?.path;
+    if (!config || !selectedModelPath) return;
+    const operation = ++modelOperation.current;
+    const incumbentRuntime = activeRuntimeConfig ?? runtimeConfig;
+    const incumbentReport = activeStartReport;
+    switchStart.current=performance.now();
+    setElapsed(0);
+    setSwitchPhase('Checking storage');
+    setLoadingModel(true);
+    setModelStatus('LOADING');
+    setError(null);
+    setFallbackNotice(null);
+    try {
+      const vaultInfo = await tauriApi.detectVault();
+      const vaultRoot = vaultInfo.detected ? vaultInfo.vault_root : '';
+      if (!vaultRoot) {
+        throw new Error('No UnoOne storage root detected. Unlock the local vault to load the model.');
+      }
+
+      window.dispatchEvent(new Event('unoone:model-manual-control'));
+      // Keep the incumbent serving while the backend admits and
+      // validates the replacement. The backend owns the atomic
+      // switch and stops the old endpoint only after promotion.
+      // The displayed cache status may belong to a previous selection.
+      if (operation !== modelOperation.current) return;
+      const projector = selectedProjector(selected, sameModelPath(config.model_path, selectedModelPath) ? config : undefined);
+      const [selectedCache, hasProjector] = await Promise.all([
+        tauriApi.modelCacheStatus(selectedModelPath, vaultRoot).catch(() => null),
+        projector ? tauriApi.checkFileExists(projector) : Promise.resolve(false),
+      ]);
+
+      const acceptedAdapter = acceptedAdapters.current[selectedModelPath];
+      const nextConfig: ModelConfig = {
+        ...(installed ? modelConfigDefaults.current ?? config : config),
+        // Adapter identity is per exact model; the editable request
+        // still owns context/KV. The backend revalidates the pair.
+        lora_adapter_path: acceptedAdapter?.lora_adapter_path,
+        lora_adapter_sha256: acceptedAdapter?.lora_adapter_sha256,
+        lora_base_sha256: acceptedAdapter?.lora_base_sha256,
+        // Launch from the digest-verified host cache when the model
+        // is staged there — same bytes (manifest sha256 key), read
+        // from the host disk instead of the slow USB drive.
+        model_path: selectedCache?.staged && selectedCache.cached_path
+          ? selectedCache.cached_path
+          : selectedModelPath,
+        mmproj_path: hasProjector ? projector : undefined,
+      };
+
+      if (operation !== modelOperation.current) return;
+      setSwitchPhase('Validating and starting model');
+      await tauriApi.startModelServer(nextConfig, vaultRoot);
+      if (operation !== modelOperation.current) return;
+      setSwitchPhase('Checking runtime');
+      const [health,startReport] = await Promise.all([
+        tauriApi.checkModelHealth(), tauriApi.getStartReport().catch(() => null),
+      ]);
+      if (operation !== modelOperation.current) return;
+      if (!health.model_id) throw new Error('The loaded model has no verified identity.');
+      if (localInstall && health.embedding_ready) {
+        window.dispatchEvent(new Event('unoone:local-pair-ready'));
+      }
+      if (localInstall) window.dispatchEvent(new Event('unoone:local-chat-ready'));
+      setModelStatus('LOADED');
+      // Keep launch-only paths and admitted settings out of editable profiles.
+      // selectModel snapshots the latest edits when the user switches.
+      setRuntimeConfig(nextConfig);
+      // Adoption rule: the backend, not the click, decides what runs.
+      // If admission fell back, adopt the started config for the
+      // settings panel and say plainly which tier runs now.
+      if (operation !== modelOperation.current) return;
+      setActiveStartReport(startReport?.started_config?.model_path ? startReport : null);
+      setActiveRuntimeConfig(startReport?.started_config?.model_path ? startReport.started_config : null);
+      if (startReport?.started_config?.model_path) setRuntimeConfig(startReport.started_config);
+      if (startReport?.fallback && startReport.started_config) {
+        setRuntimeConfig(startReport.started_config);
+        setFallbackNotice(startReport.note);
+      } else if (startReport?.note) {
+        // Same-tier no-op: the click was recognized, nothing
+        // restarted — say so instead of leaving silence.
+        setFallbackNotice(startReport.note);
+      } else if (startReport) {
+        setFallbackNotice(null);
+      }
+      if (localInstall) refreshFitInBackground();
+      if (remember && localInstall && selected?.user_provided && startReport && !startReport.fallback &&
+          startReport.started_config?.model_path && sameModelPath(startReport.started_config.model_path, nextConfig.model_path)) {
+        try {
+          await reviewIpc('local_startup_preference', { vaultRoot, enabled: true, expectedModelPath: selectedModelPath });
+          setPreferenceRevision(value => value + 1);
+        } catch (error) {
+          setError('Model loaded, but automatic startup could not be saved. ' + String(error));
+        }
+      }
+    } catch (e: unknown) {
+      if (operation === modelOperation.current) {
+        setError(e instanceof Error ? e.message : String(e));
+        const [statusResult, healthResult, reportResult] = await Promise.allSettled([
+          tauriApi.getModelStatus(),
+          tauriApi.checkModelHealth(),
+          tauriApi.getStartReport(),
+        ]);
+        if (operation !== modelOperation.current) return;
+        const liveStatus = statusResult.status === 'fulfilled' ? statusResult.value : 'ERROR';
+        const health = healthResult.status === 'fulfilled' ? healthResult.value : null;
+        const liveReport = reportResult.status === 'fulfilled' ? reportResult.value : null;
+        const healthPath = typeof health?.model_id === 'string' ? health.model_id : undefined;
+        const serving = (liveStatus === 'LOADED' || liveStatus === 'GENERATING') && !!healthPath;
+        setStatusObserved(true);
+        if (serving && healthPath) {
+          const reportMatchesHealth = (report: StartReport | null | undefined) => !!report
+            && [report.started_model_path, report.started_config?.model_path]
+              .some(path => !!path && sameModelPath(path, healthPath));
+          const matchedReport = reportMatchesHealth(liveReport)
+            ? liveReport
+            : reportMatchesHealth(incumbentReport) ? incumbentReport : null;
+          const matchedConfig = matchedReport?.started_config
+            ?? (incumbentRuntime?.model_path && sameModelPath(incumbentRuntime.model_path, healthPath)
+              ? incumbentRuntime : null);
+          setModelStatus(liveStatus);
+          setActiveStartReport(matchedReport);
+          setActiveRuntimeConfig(matchedConfig);
+          if (matchedConfig) setRuntimeConfig(matchedConfig);
+          else setHealthNotice(`A model is healthy at ${healthPath}, but its serving configuration could not be matched to the verified start report.`);
+        } else {
+          setModelStatus('ERROR');
+          setActiveStartReport(null);
+          setActiveRuntimeConfig(null);
+        }
+      }
+    } finally {
+      if (operation === modelOperation.current) setLoadingModel(false);
+    }
+  };
   const selectionReport = localReports.find(r => r.path === selectedModelPath);
   const available = models.some(m => m.available);
   const titles = {
@@ -734,24 +877,37 @@ export function ModelManager({ onBackToChat, setup }: {
           <span role="status">{localNote}</span></section>}
         </div>
         <div hidden={section!=='local'}>
-        {localInstall && vaultRoot && <section className="model-start" aria-labelledby="runtime-setup-title">
-          <h3 id="runtime-setup-title">Windows CPU runtime</h3>
+        {localInstall && vaultRoot && <SmartDeploy key={vaultRoot}
+          busy={settingUp || loading || !config || modelLoadInProgress || refreshingModels || userModelBusy}
+          setBusy={setSettingUp} runtimeRevision={runtimeNote}
+          onProviders={() => setSection('providers')}
+          onRefresh={() => refreshModelInventory()}
+          onInstalled={async (model, remember) => {
+            await refreshModelInventory(model);
+            await tauriApi.detectAcceleration().then(setAccelBackends).catch(() => {});
+            await loadSelected(remember, model);
+          }} />}
+        {localInstall && vaultRoot && <details className="model-start" aria-labelledby="runtime-setup-title">
+          <summary id="runtime-setup-title">Already have a GGUF? Install or verify the CPU runtime separately</summary>
           <p>For local chat, install llama.cpp once, then add a GGUF model below. Setup checks for the b13171 CPU ZIP next to UnoOne Power first. Otherwise it downloads 25 MB from GitHub. It verifies the archive before installation.</p>
           <button className="btn btn-secondary" disabled={settingUp || modelLoadInProgress} onClick={async () => {
             setSettingUp(true);
             setRuntimeNote('Checking the runtime package…');
-            try { setRuntimeNote(await reviewIpc<string>('install_cpu_runtime', {})); }
+            try {
+              setRuntimeNote(await reviewIpc<string>('install_cpu_runtime', {}));
+              await tauriApi.detectAcceleration().then(setAccelBackends).catch(() => {});
+            }
             catch (error) { setRuntimeNote(String(error)); }
             finally { setSettingUp(false); }
           }}>{settingUp ? 'Setting up…' : 'Install or verify CPU runtime'}</button>
           <p role="status">{runtimeNote}</p>
-        </section>}
+        </details>}
         {loading ? <p role="status">Reading local model inventory…</p> : <>
         <section className="model-start" aria-labelledby="model-start-title">
           <h3 id="model-start-title">{available ? 'Choose a model for chat' : !config ? 'Check model setup' : 'Add a model to get started'}</h3>
           {available ? (
             <label className="manager-pick">Local model
-              <select value={selectedModelPath} disabled={modelLoadInProgress || refreshingModels || stagingCache}
+              <select value={selectedModelPath} disabled={settingUp || modelLoadInProgress || refreshingModels || stagingCache}
                 onChange={e=>selectModel(e.target.value)}>
                 {!selected && <option value="">Choose a model</option>}
                 {models.filter(chatSelectable).map(m=><option key={m.path} value={m.path} disabled={!m.available}>
@@ -762,7 +918,7 @@ export function ModelManager({ onBackToChat, setup }: {
           ) : !config ? (
             <p>Model information is unavailable. Check your storage connection and unlock the vault before retrying.</p>
           ) : (
-            <p>{localInstall && 'Open “Set up a local model” below to check this device. '}If you already have a GGUF file, follow the steps under Available Models, then refresh.</p>
+            <p>{localInstall && 'Choose a model with SmartDeploy above. '}If you already have a GGUF file, follow the steps under Available Models, then refresh.</p>
           )}
           {available && localInstall && <details className="manager-tips"><summary>Device recommendations</summary>
           {suggestions.length > 0 && (
@@ -833,133 +989,18 @@ export function ModelManager({ onBackToChat, setup }: {
           <div id="model-actions">
             <button
               className="btn btn-primary"
-              disabled={!selected || !config || refreshingModels || modelStatus === 'LOADING' || loadingModel}
-              onClick={async () => {
-                if (!config || !selectedModelPath) return;
-                const operation = ++modelOperation.current;
-                const incumbentRuntime = activeRuntimeConfig ?? runtimeConfig;
-                const incumbentReport = activeStartReport;
-                switchStart.current=performance.now();
-                setElapsed(0);
-                setSwitchPhase('Checking storage');
-                setLoadingModel(true);
-                setModelStatus('LOADING');
-                setError(null);
-                setFallbackNotice(null);
-                try {
-                  const vaultInfo = await tauriApi.detectVault();
-                  const vaultRoot = vaultInfo.detected ? vaultInfo.vault_root : '';
-                  if (!vaultRoot) {
-                    throw new Error('No UnoOne storage root detected. Unlock the local vault to load the model.');
-                  }
-
-                  window.dispatchEvent(new Event('unoone:model-manual-control'));
-                  // Keep the incumbent serving while the backend admits and
-                  // validates the replacement. The backend owns the atomic
-                  // switch and stops the old endpoint only after promotion.
-                  // The displayed cache status may belong to a previous selection.
-                  if (operation !== modelOperation.current) return;
-                  const projector = selectedProjector(selected, sameModelPath(config.model_path, selectedModelPath) ? config : undefined);
-                  const [selectedCache, hasProjector] = await Promise.all([
-                    tauriApi.modelCacheStatus(selectedModelPath, vaultRoot).catch(() => null),
-                    projector ? tauriApi.checkFileExists(projector) : Promise.resolve(false),
-                  ]);
-
-                  const acceptedAdapter = acceptedAdapters.current[selectedModelPath];
-                  const nextConfig: ModelConfig = {
-                    ...config,
-                    // Adapter identity is per exact model; the editable request
-                    // still owns context/KV. The backend revalidates the pair.
-                    lora_adapter_path: acceptedAdapter?.lora_adapter_path,
-                    lora_adapter_sha256: acceptedAdapter?.lora_adapter_sha256,
-                    lora_base_sha256: acceptedAdapter?.lora_base_sha256,
-                    // Launch from the digest-verified host cache when the model
-                    // is staged there — same bytes (manifest sha256 key), read
-                    // from the host disk instead of the slow USB drive.
-                    model_path: selectedCache?.staged && selectedCache.cached_path
-                      ? selectedCache.cached_path
-                      : selectedModelPath,
-                    mmproj_path: hasProjector ? projector : undefined,
-                  };
-
-                  if (operation !== modelOperation.current) return;
-                  setSwitchPhase('Validating and starting model');
-                  await tauriApi.startModelServer(nextConfig, vaultRoot);
-                  if (operation !== modelOperation.current) return;
-                  setSwitchPhase('Checking runtime');
-                  const [health,startReport] = await Promise.all([
-                    tauriApi.checkModelHealth(), tauriApi.getStartReport().catch(() => null),
-                  ]);
-                  if (operation !== modelOperation.current) return;
-                  if (!health.model_id) throw new Error('The loaded model has no verified identity.');
-                  if (localInstall && health.embedding_ready) {
-                    window.dispatchEvent(new Event('unoone:local-pair-ready'));
-                  }
-                  setModelStatus('LOADED');
-                  // Keep launch-only paths and admitted settings out of editable profiles.
-                  // selectModel snapshots the latest edits when the user switches.
-                  setRuntimeConfig(nextConfig);
-                  // Adoption rule: the backend, not the click, decides what runs.
-                  // If admission fell back, adopt the started config for the
-                  // settings panel and say plainly which tier runs now.
-                  if (operation !== modelOperation.current) return;
-                  setActiveStartReport(startReport?.started_config?.model_path ? startReport : null);
-                  setActiveRuntimeConfig(startReport?.started_config?.model_path ? startReport.started_config : null);
-                  if (startReport?.started_config?.model_path) setRuntimeConfig(startReport.started_config);
-                  if (startReport?.fallback && startReport.started_config) {
-                    setRuntimeConfig(startReport.started_config);
-                    setFallbackNotice(startReport.note);
-                  } else if (startReport?.note) {
-                    // Same-tier no-op: the click was recognized, nothing
-                    // restarted — say so instead of leaving silence.
-                    setFallbackNotice(startReport.note);
-                  } else if (startReport) {
-                    setFallbackNotice(null);
-                  }
-                  if (localInstall) refreshFitInBackground();
-                } catch (e: unknown) {
-                  if (operation === modelOperation.current) {
-                    setError(e instanceof Error ? e.message : String(e));
-                    const [statusResult, healthResult, reportResult] = await Promise.allSettled([
-                      tauriApi.getModelStatus(),
-                      tauriApi.checkModelHealth(),
-                      tauriApi.getStartReport(),
-                    ]);
-                    if (operation !== modelOperation.current) return;
-                    const liveStatus = statusResult.status === 'fulfilled' ? statusResult.value : 'ERROR';
-                    const health = healthResult.status === 'fulfilled' ? healthResult.value : null;
-                    const liveReport = reportResult.status === 'fulfilled' ? reportResult.value : null;
-                    const healthPath = typeof health?.model_id === 'string' ? health.model_id : undefined;
-                    const serving = (liveStatus === 'LOADED' || liveStatus === 'GENERATING') && !!healthPath;
-                    setStatusObserved(true);
-                    if (serving && healthPath) {
-                      const reportMatchesHealth = (report: StartReport | null | undefined) => !!report
-                        && [report.started_model_path, report.started_config?.model_path]
-                          .some(path => !!path && sameModelPath(path, healthPath));
-                      const matchedReport = reportMatchesHealth(liveReport)
-                        ? liveReport
-                        : reportMatchesHealth(incumbentReport) ? incumbentReport : null;
-                      const matchedConfig = matchedReport?.started_config
-                        ?? (incumbentRuntime?.model_path && sameModelPath(incumbentRuntime.model_path, healthPath)
-                          ? incumbentRuntime : null);
-                      setModelStatus(liveStatus);
-                      setActiveStartReport(matchedReport);
-                      setActiveRuntimeConfig(matchedConfig);
-                      if (matchedConfig) setRuntimeConfig(matchedConfig);
-                      else setHealthNotice(`A model is healthy at ${healthPath}, but its serving configuration could not be matched to the verified start report.`);
-                    } else {
-                      setModelStatus('ERROR');
-                      setActiveStartReport(null);
-                      setActiveRuntimeConfig(null);
-                    }
-                  }
-                } finally {
-                  if (operation === modelOperation.current) setLoadingModel(false);
-                }
-              }}
+              disabled={settingUp || !selected?.available || !config || refreshingModels || modelStatus === 'LOADING' || loadingModel}
+              onClick={() => void loadSelected(false)}
             >
               {modelStatus === 'LOADING' || loadingModel ? 'Loading...' : (modelStatus === 'LOADED' || modelStatus === 'GENERATING') ? 'Switch model' : 'Load Model'}
             </button>
+            {localInstall && selected?.user_provided && selected.available && (
+              <button type="button" className="btn btn-secondary"
+                disabled={!config || refreshingModels || modelLoadInProgress || settingUp}
+                onClick={() => void loadSelected(true)}>
+                Load and use at startup
+              </button>
+            )}
 
             <button
               className="btn btn-secondary"
@@ -1003,7 +1044,7 @@ export function ModelManager({ onBackToChat, setup }: {
           </div>
 
           {localInstall && vaultRoot && (
-            <LocalModelStartup key={vaultRoot} vaultRoot={vaultRoot} canEnable={modelStatus === 'LOADED' && !loadingModel} />
+            <LocalModelStartup key={vaultRoot + preferenceRevision} vaultRoot={vaultRoot} canEnable={modelStatus === 'LOADED' && !loadingModel} />
           )}
           {healthNotice && <p role="status" style={{ fontSize: '12px', overflowWrap: 'anywhere' }}>{healthNotice}</p>}
           {fallbackNotice && (
@@ -1046,9 +1087,10 @@ export function ModelManager({ onBackToChat, setup }: {
         {localInstall && (
           <details style={{ marginBottom: '12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)' }} data-model-setup-details>
             <summary style={{ cursor: 'pointer', padding: '10px 14px', fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}>
-              Set up a local model · device details and downloads
+              Advanced · device details and publisher-managed chat and search
             </summary>
-            <ModelSetupWizard />
+            {assessment?.catalog_state === 'VERIFIED' ? <ModelSetupWizard /> :
+              <p>Managed chat and search requires a separate signed catalog. Use SmartDeploy above for local chat.</p>}
           </details>
         )}
         <details style={{ marginBottom: '24px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)' }} data-readiness-details>
@@ -1076,7 +1118,7 @@ export function ModelManager({ onBackToChat, setup }: {
           </summary>
           <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '8px', padding: '0 14px 12px' }}>
             <div className="settings-row-desc">
-              Choose any GGUF file or folder on this PC. SmartDeploy reads its metadata and checks hardware fit; the file stays where you keep it.
+              Choose any GGUF file or folder on this PC. SmartDeploy reads its metadata and checks hardware fit; the file stays where you keep it. Automatic startup is optional and requires a successful load.
             </div>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <input
@@ -1086,7 +1128,7 @@ export function ModelManager({ onBackToChat, setup }: {
                 placeholder="C:\Models\my-model.gguf or a folder"
                 style={{ minWidth: '280px', flex: 1 }}
               />
-              <button type="button" className="btn btn-secondary btn-sm" disabled={userModelBusy} onClick={() => void addUserModel()}>
+              <button type="button" className="btn btn-secondary btn-sm" disabled={userModelBusy || settingUp} onClick={() => void addUserModel()}>
                 {userModelBusy ? 'Adding…' : 'Add model'}
               </button>
             </div>
@@ -1166,7 +1208,7 @@ export function ModelManager({ onBackToChat, setup }: {
           {models.length === 0 && config && (
             <div className="empty-state">
               <h3>No models found</h3>
-              <p>{localInstall ? 'No declared model file is present in the local installation root. The local setup above explains which publisher approvals are missing for downloads. Your vault remains usable.' : 'This explicit legacy package view reports existing model files; it does not qualify them for the new local setup.'}</p>
+              <p>{localInstall ? 'Choose a Gemma model above, or add your own GGUF here. Your vault remains usable.' : 'This explicit legacy package view reports existing model files; it does not qualify them for the new local setup.'}</p>
             </div>
           )}
           </div>

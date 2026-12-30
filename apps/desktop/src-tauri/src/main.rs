@@ -544,6 +544,9 @@ fn main() {
                 // Model management
                 llama::list_models,
                 cpu_setup::install_cpu_runtime,
+                cpu_setup::gemma::desktop_model_choices,
+                cpu_setup::gemma::install_desktop_models,
+                cpu_setup::gemma::cancel_desktop_setup,
                 register_user_model,
                 llama::select_desktop_model,
                 llama::detect_acceleration,

@@ -42,6 +42,7 @@ async function mount(t, commands = {}, Component = ModelManager) {
     detect_vault: () => ({ detected: true, vault_root: '/existing/vault' }),
     list_models: () => [model('/one.gguf'), model('/two.gguf', false)],
     detect_acceleration: () => ['CPU'], get_model_status: () => 'LOADED',
+    desktop_model_choices: () => ({total:0,available:0,free:0,runtime:false,choices:[]}),
     get_model_config: () => ({ ...config }), get_security_level: () => 'STANDARD',
     model_cache_status: () => ({ staged: false, cached_path: null, sha256: 'expected' }),
     get_context_budget: () => ({ native_context: 4096, granted_context: 4096, reasons: [], kv_estimate_bytes: null }),
@@ -51,7 +52,7 @@ async function mount(t, commands = {}, Component = ModelManager) {
     // The Oct-22 serving-identity probe (adoptServingIdentityFromHealth)
     // reads the live health identity when the start report is absent; an
     // empty identity makes it exit early (pre-Oct-22 behavior). A pure read.
-    check_model_health: () => ({}),
+    check_model_health: () => ({model_id: '/one.gguf'}),
     // Oct-22 cache-aware load lane: before launching, the load flow
     // probes whether the auto-discovered mmproj path exists and clears it
     // when it does not — a pure read. An empty path answers false.

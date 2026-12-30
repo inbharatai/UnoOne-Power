@@ -14,24 +14,25 @@ const roots = {
   READINESS_TEST_TOOL_ROOT: frontend,
   SMOOTH_LOCK_TEST_TOOL_ROOT: frontend,
 };
-const tests = process.argv.length > 2 ? process.argv.slice(2) : readdirSync(join(frontend, 'tests'))
+const discover = folder => readdirSync(join(frontend, folder))
   .filter(name => name.endsWith('.test.mjs'))
   .sort()
-  .map(name => join('tests', name));
-if (tests.length === 0) {
-  console.error('No frontend .test.mjs files found.');
-  process.exit(1);
+  .map(name => join(folder, name));
+const tests = process.argv.length > 2 ? process.argv.slice(2) :
+  [...discover('tests'), ...discover(join('tests', 'mounted'))];
+if (!tests.length) throw new Error('No frontend test files found');
+for (const bridge of [false, true]) {
+  const group = tests.filter(file => file.replaceAll('\\', '/').includes('tests/mounted/') === bridge);
+  if (!group.length) continue;
+  console.log('Running', group.length, 'frontend test files. SmartBridge UI', bridge ? 'on' : 'off');
+  const result = spawnSync(process.execPath, [
+    '--test', '--test-concurrency=3', '--test-reporter=tap', ...group,
+  ], {
+    cwd: frontend,
+    env: { ...process.env, ...roots, POWER_TEST_BRIDGE: bridge ? '1' : '0' },
+    stdio: 'inherit',
+  });
+  if (result.error) console.error(result.error.message);
+  if (result.signal) console.error('Frontend test run terminated by', result.signal);
+  if (result.status !== 0) process.exitCode = result.status ?? 1;
 }
-
-
-console.log(`Running ${tests.length} frontend test files.`);
-const result = spawnSync(process.execPath, [
-  '--test', '--test-concurrency=3', '--test-reporter=tap', ...tests,
-], {
-  cwd: frontend,
-  env: { ...process.env, ...roots, POWER_TEST_BRIDGE: tests.some(test => test.includes('known-drift')) ? '1' : '0' },
-  stdio: 'inherit',
-});
-if (result.error) console.error(result.error.message);
-if (result.signal) console.error(`Frontend test run terminated by ${result.signal}.`);
-process.exitCode = result.status ?? 1;

@@ -238,21 +238,19 @@ test('assistant popup clears sensitive alert/digest state and hides when the vau
   assert.equal(ui.listeners(), 0, 'all popup listeners are cleaned up');
 });
 
-test('sidebar badge: count from list on mount, then live from the items feed; gone when zero', async t => {
+test('the simplified sidebar never reads decrypted assistant items or displays stale counts', async t => {
   const ui = await mount(t, {
     component: 'sidebar',
-    items: itemsFixture([taskFixture(), taskFixture({ id: 'a2', state: 'snoozed' }), taskFixture({ id: 'a3' })]),
+    items: itemsFixture([taskFixture(), taskFixture({ id: 'a2', state: 'snoozed' })]),
   });
-  assert.ok(ui.text().includes('Assistant'), 'the single Assistant entry is in navigation');
-  assert.equal(ui.byTestId('assistant-badge').textContent, '3', 'the badge shows active items (open + snoozed)');
-  assert.equal(ui.ipc('assistant_list_items').length, 1, 'one list read on mount');
-
-  await ui.emit('assistant-items-changed', { open: 4, snoozed: 1, total_active: 5, next_due: null });
-  assert.equal(ui.byTestId('assistant-badge').textContent, '5');
-
-  await ui.emit('assistant-items-changed', { open: 0, snoozed: 0, total_active: 0, next_due: null });
-  assert.equal(ui.byTestId('assistant-badge'), null, 'no badge when nothing is waiting');
-  assert.equal(ui.listeners(), 1, 'only the Assistant badge feed is retained by the sidebar');
+  assert.ok(ui.text().includes('Get started'));
+  assert.equal(ui.ipc('assistant_list_items').length, 0);
+  for (const total of [5, 0]) {
+    await ui.emit('assistant-items-changed', { open: total, snoozed: 0, total_active: total, next_due: null });
+    assert.equal(ui.byTestId('assistant-badge'), null);
+    assert.equal(ui.ipc('assistant_list_items').length, 0);
+  }
+  assert.equal(ui.listeners(), 0);
   await ui.unmount();
   assert.equal(ui.listeners(), 0);
 });

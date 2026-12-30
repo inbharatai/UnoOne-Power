@@ -2,11 +2,11 @@ import { useEffect, useRef } from 'react';
 import type { ViewId } from './Sidebar';
 
 const destinations = [
-  ['model', 'Model', 'Check the local model and runtime. If startup fails, review the missing or unverified files here. You can still inspect your vault.'],
+  ['model', 'Model', 'Open SmartDeploy for a recommendation. Install Gemma 4 E4B, 12B or both. You can also add a GGUF or connect your own API key under Providers & routing.'],
   ['vault', 'Vault', 'Check encrypted storage and record counts without a model. Use Refresh to check again.'],
   ['knowledge', 'Knowledge', 'Open Skills in Learn to review, import or teach a procedure. Connecting a source is separate from approving training.'],
   ['datacontrols', 'Data Controls', 'Review connected items and their permissions before allowing more access.'],
-  ['settings', 'Settings', 'Set Auto-Lock and review recovery options. Leave external accounts disconnected for local testing.'],
+  ['settings', 'Settings', 'Under Security, enable Unlock with Windows for this vault. In Model, choose Load and use at startup for the model you want after unlock.'],
 ] as const satisfies ReadonlyArray<readonly [ViewId, string, string]>;
 
 /** First-run guide with explicit status for the one-time, permission-neutral core Skills setup. */

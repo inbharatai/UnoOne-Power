@@ -5,12 +5,13 @@ import { tauriApi, type VaultInfo } from '../lib/tauri';
 import { UnoEye } from './UnoEye';
 
 interface UnlockScreenProps {
+  onWindowsSetupFailure?: () => void;
   onFirstUnlock?: UnlockScreenProps['onUnlock'];
   onUnlock: (vaultId: string, vaultRoot: string, storageKind?: VaultInfo['storage_kind']) => void;
 }
 
 /** Interactive production lifecycle. No dev bypass, media scan, download or migration. */
-export function UnlockScreen({ onUnlock, onFirstUnlock }: UnlockScreenProps) {
+export function UnlockScreen({ onUnlock, onFirstUnlock, onWindowsSetupFailure }: UnlockScreenProps) {
   const [info, setInfo] = useState<VaultInfo | null>(null);
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -23,6 +24,7 @@ export function UnlockScreen({ onUnlock, onFirstUnlock }: UnlockScreenProps) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
+  const [enrollWindows, setEnrollWindows] = useState(false);
   const [windowsSeal, setWindowsSeal] = useState(false);
   const [windowsRecovery, setWindowsRecovery] = useState(false);
   const [windowsUnlocking, setWindowsUnlocking] = useState(false);
@@ -102,6 +104,7 @@ export function UnlockScreen({ onUnlock, onFirstUnlock }: UnlockScreenProps) {
     try {
       const next = await tauriApi.detectVault();
       if (!isCurrent()) return;
+      setEnrollWindows(false);
       setInfo(next);
       if (!next.detected) {
         setError(next.validation_failures.map(f => `${f.code}: ${f.message}`).join('\n') || 'The explicitly selected legacy vault is unavailable. Restart without --vault-root to use local storage.');
@@ -159,6 +162,7 @@ export function UnlockScreen({ onUnlock, onFirstUnlock }: UnlockScreenProps) {
     let disposed = false;
     const attach = (promise: Promise<UnlistenFn>) => { void promise.then(fn => { if (!disposed) unlisteners.push(fn); else fn(); }); };
     attach(listen('unoone-session-locked', () => {
+      setEnrollWindows(false);
       // The OS session-lock watcher fired while the unlock screen was up —
       // cancel pending automatic responses; reopening now needs user input.
       unlockGeneration.current += 1; completed.current = false;
@@ -243,6 +247,16 @@ export function UnlockScreen({ onUnlock, onFirstUnlock }: UnlockScreenProps) {
           : await tauriApi.unlockVault(password, current.vault_root);
         if (!isCurrent()) return;
         if (!result.success) throw new Error(result.error || 'Unlock failed');
+        if (enrollWindows && local && !recovering && !windowsSeal && password) {
+          try {
+            const enrollment = await tauriApi.enableWindowsUnlock(password);
+            if (!isCurrent()) return;
+            if (!enrollment.success) onWindowsSetupFailure?.();
+          } catch {
+            if (!isCurrent()) return;
+            onWindowsSetupFailure?.();
+          }
+        }
         finishUnlock(current, result.vault_id, generation, fresh && !!recoveryKey);
       }
     } catch (e) { if (isCurrent()) setError(String(e)); }
@@ -264,6 +278,15 @@ export function UnlockScreen({ onUnlock, onFirstUnlock }: UnlockScreenProps) {
     finally { if (isCurrent()) { busy.current = false; if (check) setPassword(''); setLoading(false); } }
   };
 
+  const windowsChoice = local && !recovering && !interrupted && !windowsSeal && (
+    <label style={{display:'block', margin:'12px 0', lineHeight:1.45}}>
+      <input type="checkbox" checked={enrollWindows} disabled={loading}
+        aria-label="Enable Windows unlock on launch"
+        onChange={event => setEnrollWindows(event.target.checked)} />
+      {' '}Unlock with Windows on future launches
+      <small style={{display:'block'}}>Optional. Anyone signed in to this Windows account can open this vault. Keep your password for recovery. You can turn this off in Settings.</small>
+    </label>
+  );
   return <div className="unlock-screen"><div className="unlock-card">
     {/* The launch brand mark is the living eye ('o with o inside') — blinks,
         same identity as the sidebar. */}
@@ -300,6 +323,7 @@ export function UnlockScreen({ onUnlock, onFirstUnlock }: UnlockScreenProps) {
     </form> : recoveryKey ? <>
       <p role="status"><strong>Step 2 of 2</strong> — Write these words down in order and check each one. They unlock this vault and cannot be shown again. Keep them offline, away from your password. Never paste them into Chat.</p>
       <div className="recovery-key-box">{recoveryKey}</div>
+      {windowsChoice}
       <button className="btn btn-primary" disabled={loading} onClick={() => void submit()}>I've Saved My Recovery Key</button>
       {error && <button type="button" className="btn btn-secondary" disabled={loading} onClick={() => {
         setRecoveryKey(''); setPassword(''); setInfo(null);
@@ -316,10 +340,11 @@ export function UnlockScreen({ onUnlock, onFirstUnlock }: UnlockScreenProps) {
         {fresh && <small id="password-hint">At least 8 characters. Use a unique password you can keep safe.</small>}
       </div>}
       {fresh && <div className="input-group"><label htmlFor="vault-confirm">Confirm password</label><input id="vault-confirm" type="password" autoComplete="new-password" value={confirmation} onChange={e => setConfirmation(e.target.value)} /></div>}
+      {!fresh && windowsChoice}
       <div className="unlock-actions"><button type="submit" className="btn btn-primary" disabled={loading}>{loading ? 'Working…' : interrupted ? 'Verify and finish creation' : fresh ? 'Create Vault' : recovering ? 'Unlock with recovery phrase' : 'Unlock'}</button></div>
     </form>}
     {(info?.detected || local) && !fresh && !interrupted && <div className="unlock-actions">
-      <button className="btn btn-secondary" disabled={loading} onClick={() => { setRecovering(!recovering); setPassword(''); setPhrase(''); setError(''); }}>{recovering ? 'Use password instead' : 'Use recovery phrase'}</button>
+      <button className="btn btn-secondary" disabled={loading} onClick={() => { setEnrollWindows(false); setRecovering(!recovering); setPassword(''); setPhrase(''); setError(''); }}>{recovering ? 'Use password instead' : 'Use recovery phrase'}</button>
     </div>}
     {(info?.detected || local) && !fresh && !interrupted && <div className="unlock-actions">
       <button className="btn btn-secondary" disabled={loading} onClick={() => void backup()}>Create encrypted backup</button>

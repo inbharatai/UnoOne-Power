@@ -2211,29 +2211,6 @@ impl ModelManager {
             models.iter().map(|m| m.path.to_ascii_lowercase()).collect();
         models.extend(discover_registered_models(vault_root, &declared));
 
-        // If no models found, mark as not available
-        if models.is_empty() {
-            models.push(ModelInfo {
-                // Honest placeholder: nothing was found, so nothing is named
-                // after any model family (universality law) and no size is
-                // invented.
-                name: "No model available".to_string(),
-                model_type: "unverified".to_string(),
-                quantization: "unverified".to_string(),
-                user_provided: false,
-                file_size_gb: 0.0,
-                context_length: 8192,
-                context_verified: false,
-                available: false,
-                path: String::new(),
-                mmproj_path: None,
-                mmproj_candidates: Vec::new(),
-                tool_capable: None,
-                moe: None,
-                artifact_role: "unknown".to_owned(),
-            });
-        }
-
         models
     }
 
@@ -7616,7 +7593,14 @@ pub fn detect_acceleration(
     let _probe = crate::boot_trace::step("detect_acceleration");
     startup.set_phase_if_booting(crate::startup::StartupPhase::SelectingBackend);
     let manager = ModelManager::new();
-    manager.detect_backends()
+    let mut backends = manager.detect_backends();
+    if startup.is_local() {
+        if let Some(root) = startup.connected_root() {
+            backends.retain(|backend| manager.get_llama_binary_path(&root.to_string_lossy(), backend)
+                .is_some_and(|file| file.is_file()));
+        }
+    }
+    backends
 }
 
 #[tauri::command]

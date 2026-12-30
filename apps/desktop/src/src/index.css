@@ -2916,3 +2916,25 @@ html, body, #root {
 .manager-progress { display:flex; align-items:center; gap:10px; margin:12px 0; font-variant-numeric:tabular-nums; }
 .manager-progress .spinner { width:16px; height:16px; }
 .manager-content #model-actions button { min-height:38px; }
+
+.smart-deploy .deploy-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.deploy-options label {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+  cursor: pointer;
+}
+.deploy-options label:has(:checked) { border-color: var(--accent); background: var(--accent-bg); }
+.deploy-options label:has(:focus-visible) { outline: 2px solid var(--accent); }
+.deploy-options label:has(:disabled) { cursor: default; }
+.smart-deploy input[type=checkbox], .smart-deploy progress { accent-color: var(--accent); }
+.smart-deploy .deploy-source, .deploy-options small { font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
+.smart-deploy .deploy-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.smart-deploy .deploy-actions button { white-space: normal; min-height: 38px; }
+.smart-deploy progress { width: 100%; display: block; }

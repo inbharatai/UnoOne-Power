@@ -138,33 +138,52 @@ fn install(
     result
 }
 
+pub mod gemma;
+
+fn session(
+    app: &tauri::AppHandle,
+    window: &tauri::WebviewWindow,
+) -> Result<
+    (
+        std::path::PathBuf,
+        impl Fn() -> Result<(), String> + Send + 'static,
+    ),
+    String,
+> {
+    use tauri::Manager;
+    crate::require_main(window)?;
+    if !cfg!(all(windows, target_arch = "x86_64")) {
+        return Err("CPU setup requires Windows x64.".into());
+    }
+    let (root, _) = crate::local_roots(app)?;
+    let epoch = app
+        .state::<DesktopVaultState>()
+        .lock_epoch
+        .load(Ordering::SeqCst);
+    let app = app.clone();
+    let result_root = root.clone();
+    let check = move || {
+        let state = app.state::<DesktopVaultState>();
+        if !app.state::<StartupCoordinator>().is_local()
+            || !state.is_unlocked_mirror()
+            || Path::new(state.vault_root.lock().map_err(|_| "Vault busy")?.as_str()) != root
+            || epoch != state.lock_epoch.load(Ordering::SeqCst)
+        {
+            return Err("Unlock the local vault and retry.".to_string());
+        }
+        Ok(())
+    };
+    check()?;
+    Ok((result_root, check))
+}
+
 #[tauri::command]
 pub async fn install_cpu_runtime(
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
 ) -> Result<String, String> {
-    use tauri::Manager;
-    crate::require_main(&window)?;
-    if !cfg!(all(windows, target_arch = "x86_64")) {
-        return Err("CPU setup requires Windows x64.".into());
-    }
-    let (root, _) = crate::local_roots(&app)?;
-    let epoch = app
-        .state::<DesktopVaultState>()
-        .lock_epoch
-        .load(Ordering::SeqCst);
+    let (root, check) = session(&app, &window)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let check = || {
-            let state = app.state::<DesktopVaultState>();
-            if !app.state::<StartupCoordinator>().is_local()
-                || !state.is_unlocked_mirror()
-                || Path::new(state.vault_root.lock().map_err(|_| "Vault busy")?.as_str()) != root
-                || epoch != state.lock_epoch.load(Ordering::SeqCst)
-            {
-                return Err("Unlock the local vault and retry.".to_string());
-            }
-            Ok(())
-        };
         check()?;
         install(&root, archive()?, check)
     })

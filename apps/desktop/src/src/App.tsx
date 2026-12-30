@@ -76,6 +76,7 @@ function MainApp() {
   const [autoLockMs, setAutoLockMs] = useState<number>(300000); // default 5 min
   const [showPair, setShowPair] = useState(false);
   const [pairNotice, setPairNotice] = useState('');
+  const [windowsSetupFailed, setWindowsSetupFailed] = useState(false);
   const [bootError, setBootError] = useState('');
   const [startupPhase, setStartupPhase] = useState<StartupPhase>('STARTING');
   const [coreSkillsSetup, setCoreSkillsSetup] = useState<
@@ -374,12 +375,15 @@ function MainApp() {
       setBootError('');
     };
     window.addEventListener('unoone:local-pair-detached', detached);
+    const chatReady = () => { setShowPair(false); setBootError(''); };
+    window.addEventListener('unoone:local-chat-ready', chatReady);
     window.addEventListener('unoone:local-pair-ready', paired);
     window.addEventListener('unoone:model-manual-control', cancelAutomaticBoot);
     window.addEventListener('unoone:smartbridge-mode-changed', bridgeModeChanged);
     return () => {
       window.removeEventListener('unoone:smartbridge-mode-changed', bridgeModeChanged);
       window.removeEventListener('unoone:model-manual-control', cancelAutomaticBoot);
+      window.removeEventListener('unoone:local-chat-ready', chatReady);
       window.removeEventListener('unoone:local-pair-ready', paired);
       window.removeEventListener('unoone:local-pair-detached', detached);
     };
@@ -478,6 +482,14 @@ function MainApp() {
           assertCurrent();
           if (resumed) {
             setShowPair(false);
+            return;
+          }
+          // A new vault or a manual-only model is normal. Do not run the
+          // manifest boot ladder or report an error for an empty install.
+          const installed = await tauriApi.listModels(bootRoot).catch(() => null);
+          assertCurrent();
+          if (Array.isArray(installed) && !installed.some(m => m.available && !m.user_provided)) {
+            setShowPair(true);
             return;
           }
         }
@@ -783,7 +795,7 @@ function MainApp() {
   if (screen === 'unlock') {
     return (
       <ErrorBoundary>
-        <UnlockScreen onUnlock={handleUnlock} onFirstUnlock={handleFirstUnlock} />
+        <UnlockScreen onWindowsSetupFailure={() => setWindowsSetupFailed(true)} onUnlock={handleUnlock} onFirstUnlock={handleFirstUnlock} />
       </ErrorBoundary>
     );
   }
@@ -866,6 +878,10 @@ function MainApp() {
               {startupPhaseLabel(startupPhase)}
             </div>
           )}
+          {windowsSetupFailed && <div role="alert">
+            Your vault opened. Windows unlock could not be enabled. Retry under Settings → Security.
+            <button type="button" className="btn btn-secondary" onClick={() => setWindowsSetupFailed(false)}>Dismiss</button>
+          </div>}
           {bootError && (
             <div role="alert" style={{ padding: '12px 52px', overflowWrap: 'anywhere', background: 'var(--error-bg, #3a1c1c)', color: 'var(--error-text, #ff9e9e)', borderBottom: '1px solid var(--border)', fontSize: '13px' }}>
               Startup error: {bootError}

@@ -57,7 +57,10 @@ test('standalone greeting sends no archive and preserves displayed pairs and can
   await ui.send('  hello  ', { enter: true });
   const [args] = ui.ipc('harness_chat');
   validSession(args.conversationId);
+  validSession(args.taskId);
+  assert.notEqual(args.taskId, args.conversationId);
   assert.deepEqual(args, {
+    taskId: args.taskId,
     message: 'hello', conversationHistory: [], conversationId: args.conversationId, chatStopTicket: 'mock-chat-ticket',
     allowWorkspaceGoal: true, images: [], personalMode: false, personalTask: null, personalUserMessage: null,
   });
@@ -103,11 +106,11 @@ test('Ollama Cloud live attribution uses reported counts, never local tags or es
 });
 
 test('Cloud chat ignores legacy request quotas and uses selected API authorization', async t => {
-  const policy = { mode: 'cloud', permission: 'askfirst', provider: 'openai', model: 'fixture-model',
+  const policy = { mode: 'cloud', permission: 'askfirst', provider: 'openrouter', model: 'fixture-model',
     authorized: false, limit_micro: 0, configured: true, held_micro: 0, dispatch_enabled: false,
     manual_unpriced_authorized: true, manual_input_bytes_limit: 8192, manual_input_token_limit: 2048,
     manual_output_token_limit: 1024, manual_request_limit: 2, manual_requests_used: 2,
-    manual_uncertain_unacknowledged: 0, connected: ['openai'], additional: [] };
+    manual_uncertain_unacknowledged: 0, connected: ['openrouter'], additional: [] };
   const ui = await mountChat(t, { turns: [], commands: { smartbridge_settings: () => policy },
     chatProps: { onOpenProviders() {} } });
   await ui.type('A plain Cloud question');
@@ -119,11 +122,11 @@ test('Cloud chat ignores legacy request quotas and uses selected API authorizati
 });
 
 test('ordinary Cloud creation proposes one new file while existing-file edits keep their route', async t => {
-  const policy = { mode: 'cloud', permission: 'askfirst', provider: 'openai', model: 'fixture-model',
+  const policy = { mode: 'cloud', permission: 'askfirst', provider: 'openrouter', model: 'fixture-model',
     revision: 7, authorized: false, limit_micro: 0, configured: true, held_micro: 0,
     dispatch_enabled: false, manual_unpriced_authorized: true, manual_input_bytes_limit: 8192,
     manual_input_token_limit: 2048, manual_output_token_limit: 1024,
-    manual_uncertain_unacknowledged: 0, connected: ['openai'], additional: [] };
+    manual_uncertain_unacknowledged: 0, connected: ['openrouter'], additional: [] };
   const ui = await mountChat(t, { turns: [], commands: { smartbridge_settings: () => policy },
     chatProps: { onOpenProviders() {} } });
   await ui.type('Create a modern website about AI');
@@ -154,11 +157,11 @@ test('ordinary Cloud creation proposes one new file while existing-file edits ke
 });
 
 test('Hybrid existing-file edits remain with the local Harness', async t => {
-  const policy = { mode: 'hybrid', permission: 'askfirst', provider: 'openai', model: 'fixture-model',
+  const policy = { mode: 'hybrid', permission: 'askfirst', provider: 'openrouter', model: 'fixture-model',
     revision: 8, auto_handoff: true, authorized: false, limit_micro: 0, configured: true, held_micro: 0,
     dispatch_enabled: false, manual_unpriced_authorized: true, manual_input_bytes_limit: 8192,
     manual_input_token_limit: 2048, manual_output_token_limit: 1024,
-    manual_uncertain_unacknowledged: 0, connected: ['openai'], additional: [] };
+    manual_uncertain_unacknowledged: 0, connected: ['openrouter'], additional: [] };
   const ui = await mountChat(t, { turns: [], commands: { smartbridge_settings: () => policy },
     chatProps: { onOpenProviders() {} } });
   await ui.send('Edit the existing website');
@@ -171,11 +174,11 @@ test('Hybrid existing-file edits remain with the local Harness', async t => {
 });
 
 test('Hybrid without Auto Handoff keeps creation on the local Harness', async t => {
-  const policy = { mode: 'hybrid', permission: 'askfirst', provider: 'openai', model: 'fixture-model',
+  const policy = { mode: 'hybrid', permission: 'askfirst', provider: 'openrouter', model: 'fixture-model',
     revision: 9, auto_handoff: false, authorized: false, limit_micro: 0, configured: true, held_micro: 0,
     dispatch_enabled: false, manual_unpriced_authorized: true, manual_input_bytes_limit: 8192,
     manual_input_token_limit: 2048, manual_output_token_limit: 1024,
-    manual_uncertain_unacknowledged: 0, connected: ['openai'], additional: [] };
+    manual_uncertain_unacknowledged: 0, connected: ['openrouter'], additional: [] };
   const ui = await mountChat(t, { turns: [], commands: { smartbridge_settings: () => policy },
     chatProps: { onOpenProviders() {} } });
   await ui.send('Create a website');
@@ -186,21 +189,21 @@ test('Hybrid without Auto Handoff keeps creation on the local Harness', async t 
 
 test('Cloud sends only the current message from an existing chat and labels the provider control', async t => {
   const save = deferred();
-  const policy = { mode: 'cloud', permission: 'askfirst', provider: 'openai', model: 'fixture-model',
+  const policy = { mode: 'cloud', permission: 'askfirst', provider: 'openrouter', model: 'fixture-model',
     authorized: false, limit_micro: 0, configured: true, held_micro: 0, dispatch_enabled: false,
     manual_unpriced_authorized: true, manual_input_bytes_limit: 8192, manual_input_token_limit: 2048,
     manual_output_token_limit: 1024, manual_request_limit: 5, manual_requests_used: 0,
-    manual_uncertain_unacknowledged: 0, connected: ['openai'], additional: [] };
+    manual_uncertain_unacknowledged: 0, connected: ['openrouter'], additional: [] };
   const ui = await mountChat(t, { commands: { smartbridge_settings: () => policy, chat_save_token: () => save.promise },
     harness: () => reply('Cloud test response'), chatProps: { onOpenProviders() {} } });
-  assert.ok(ui.text().includes('Providers · Cloud · OpenAI / fixture-model'));
+  assert.ok(ui.text().includes('Providers · Cloud · OpenRouter / fixture-model'));
   const routeStatus = ui.container.querySelector('.chat-state [data-state]');
   assert.equal(routeStatus?.textContent, 'Cloud · selected provider checked at send time');
   assert.equal(routeStatus?.getAttribute('data-state'), 'cloud', 'Cloud status does not inherit the green local-ready state');
   assert.equal(routeStatus?.hasAttribute('data-route-state'), false, 'Cloud status does not claim a ready route');
   assert.equal(ui.container.querySelector('[data-testid="cloud-send-guidance"]')?.textContent,
-    'Ask normally. You review a provider request and any file save before they happen.');
-  assert.match(ui.text(), /Cloud requests exclude earlier messages/);
+    'Provider requests can use standing approvals. Review what tools may share before enabling them.');
+  assert.match(ui.text(), /Cloud uses the current message by default. A follow-up can ask you to review one previous exchange/);
   await ui.send('A new question in this existing conversation');
   assert.equal(ui.ipc('harness_chat').length, 0, 'Harness waits for the saved-turn token');
   assert.equal(ui.status(), 'Context: Cloud review includes only this message. Earlier messages stay on this device.',
@@ -214,11 +217,11 @@ test('Cloud sends only the current message from an existing chat and labels the 
 });
 
 test('live approved Cloud text response says no local tools ran', async t => {
-  const policy = { mode: 'cloud', permission: 'askfirst', provider: 'openai', model: 'fixture-model',
+  const policy = { mode: 'cloud', permission: 'askfirst', provider: 'openrouter', model: 'fixture-model',
     authorized: false, limit_micro: 0, configured: true, held_micro: 0, dispatch_enabled: false,
     manual_unpriced_authorized: true, manual_input_bytes_limit: 8192, manual_input_token_limit: 2048,
     manual_output_token_limit: 1024, manual_request_limit: 5, manual_requests_used: 0,
-    manual_uncertain_unacknowledged: 0, connected: ['openai'], additional: [] };
+    manual_uncertain_unacknowledged: 0, connected: ['openrouter'], additional: [] };
   const ui = await mountChat(t, { turns: [], commands: { smartbridge_settings: () => policy },
     harness: () => ({ ...reply('Cloud test response'), route_reason: 'approved_cloud_text' }),
     chatProps: { onOpenProviders() {} } });
@@ -230,11 +233,11 @@ test('live approved Cloud text response says no local tools ran', async t => {
 });
 
 test('Hybrid preserves selected conversation context for the Harness', async t => {
-  const policy = { mode: 'hybrid', permission: 'askfirst', provider: 'openai', model: 'fixture-model',
+  const policy = { mode: 'hybrid', permission: 'askfirst', provider: 'openrouter', model: 'fixture-model',
     authorized: false, limit_micro: 0, configured: true, held_micro: 0, dispatch_enabled: false,
     manual_unpriced_authorized: true, manual_input_bytes_limit: 8192, manual_input_token_limit: 2048,
     manual_output_token_limit: 1024, manual_request_limit: 5, manual_requests_used: 0,
-    manual_uncertain_unacknowledged: 0, connected: ['openai'], additional: [] };
+    manual_uncertain_unacknowledged: 0, connected: ['openrouter'], additional: [] };
   const ui = await mountChat(t, { commands: { smartbridge_settings: () => policy },
     chatProps: { onOpenProviders() {} } });
   await ui.send('Continue the knowledge-base plan from yesterday');

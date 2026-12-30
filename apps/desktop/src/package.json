@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "test:context": "node run-frontend-tests.mjs tests/chat-context.test.mjs",
     "test:context:parity": "node run-frontend-tests.mjs tests/context-parity.test.mjs",
-    "test:context:mounted": "node run-frontend-tests.mjs tests/known-drift/chat-view-mounted.test.mjs",
+    "test:context:mounted": "node run-frontend-tests.mjs tests/mounted/chat-view-mounted.test.mjs",
     "test:context:core": "node run-frontend-tests.mjs tests/context-core.test.mjs",
     "test:knowledge": "node run-frontend-tests.mjs tests/knowledge-view.test.mjs"
   },

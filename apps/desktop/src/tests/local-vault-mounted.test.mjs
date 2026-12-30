@@ -186,3 +186,39 @@ test('controlled restore requires new storage and consent, clears secrets, re-de
   assert.deepEqual(h.unlocked, []); assert.equal(window.localStorage.length, 0);
   assert.equal(h.calls.filter(c => c.command === 'windows_unlock_status').length, 0);
 });
+
+for (const optIn of [false, true]) test('Windows unlock is a separate opt-in after password verification: '+optIn, async t => {
+  const h=await mount(t,{
+    detect_vault:()=>local('locked'),
+    unlock_vault:()=>({success:true,vault_id:'sample'}),
+    enable_windows_unlock:()=>({success:true}),
+  });
+  const box=h.container.querySelector('input[aria-label="Enable Windows unlock on launch"]');
+  assert.equal(box.checked,false);
+  if (optIn) await act(async()=>box.click());
+  await h.fill('vault-password','fixture-only');
+  assert.ok(!h.calls.some(c=>c.command==='enable_windows_unlock'));
+  await h.submit();
+  assert.equal(h.unlocked.length,1);
+  assert.deepEqual(h.calls.filter(c=>['unlock_vault','enable_windows_unlock'].includes(c.command)).map(c=>c.command),
+    optIn ? ['unlock_vault','enable_windows_unlock'] : ['unlock_vault']);
+});
+
+test('first-setup Windows enrollment waits for the saved-words confirmation', async t => {
+  const h=await mount(t,{
+    detect_vault:()=>local('new'),
+    setup_vault:()=>({success:true,vault_id:'sample',recovery_key:'sample words'}),
+    unlock_vault:()=>({success:true,vault_id:'sample'}),
+    enable_windows_unlock:()=>({success:true}),
+  });
+  for(const id of ['vault-password','vault-confirm']) await h.fill(id,'fixture-only');
+  await h.submit();
+  const box=h.container.querySelector('input[aria-label="Enable Windows unlock on launch"]');
+  assert.equal(box.checked,false);
+  await act(async()=>box.click());
+  assert.ok(!h.calls.some(c=>c.command==='enable_windows_unlock'));
+  await h.click("I've Saved My Recovery Key");
+  assert.equal(h.unlocked.length,1);
+  assert.deepEqual(h.calls.filter(c=>['unlock_vault','enable_windows_unlock'].includes(c.command)).map(c=>c.command),
+    ['unlock_vault','enable_windows_unlock']);
+});

@@ -296,7 +296,7 @@ test('first unlock reaches a reusable guide; Chat is read-only without saved acc
   assert.doesNotMatch(ui.text(), /mock secret words/);
   assert.match(find('.first-steps').textContent, /Beta/);
   assert.deepEqual([...ui.container.querySelectorAll('.first-step')].map(b => b.getAttribute('aria-label')),
-    ['Model', 'Vault', 'Knowledge', 'Data Controls', 'Assistant', 'Settings']);
+    ['Model', 'Vault', 'Knowledge', 'Data Controls', 'Settings']);
   await ui.click(find('.first-steps .main-header button'));
   assert.equal(find('.first-steps'), null);
   assert.equal(find('input[aria-label="Manual agent tools"]').checked, false);
@@ -595,7 +595,7 @@ test('App folder grant card waits for resolution, keeps response errors visible,
   assert.equal(ui.unexpected.some(command => command.startsWith('agent_')), false);
 });
 
-const bridgeView = mode => ({ mode, provider: 'openai', model: mode === 'local' ? '' : 'fixture-cloud',
+const bridgeView = mode => ({ mode, provider: 'openrouter', model: mode === 'local' ? '' : 'fixture-cloud',
   configured: mode !== 'local', authorized: mode !== 'local', dispatch_enabled: mode !== 'local' });
 const bootCommands = mode => ({
   smartbridge_settings: ({ request }) => {
@@ -769,8 +769,8 @@ test('manual model control keeps priority across a later Cloud to Local change',
 test('Cloud to Local in the mounted SmartBridge panel starts the local model once', async t => {
   let mode = 'cloud';
   let revision = 1;
-  const saved = () => ({ ...bridgeView(mode), provider: 'openai', model: mode === 'cloud' ? 'fixture-cloud' : '',
-    configured: true, connected: ['openai'], permission: 'askfirst', limit_micro: 0,
+  const saved = () => ({ ...bridgeView(mode), provider: 'openrouter', model: mode === 'cloud' ? 'fixture-cloud' : '',
+    configured: true, connected: ['openrouter'], permission: 'askfirst', limit_micro: 0,
     manual_unpriced_authorized: mode === 'cloud', revision, setup_snapshot: `fixture-${revision}` });
   const ui = await mountApp(t, {
     autoLockMinutes: 0,
@@ -780,7 +780,7 @@ test('Cloud to Local in the mounted SmartBridge panel starts the local model onc
         if (request.action === 'configure') { mode = 'local'; revision += 1; }
         return saved();
       },
-      list_models: () => [],
+      list_models: () => [desktopSelection().model],
       get_model_config: () => desktopSelection().config,
       get_security_level: () => 'STANDARD',
       get_start_report: () => null,
