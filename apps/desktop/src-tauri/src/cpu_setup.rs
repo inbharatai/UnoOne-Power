@@ -237,14 +237,25 @@ mod tests {
         let vault = root.to_str().unwrap();
         let model = std::env::var("UNOONE_TEST_GGUF").unwrap();
         let digest = std::env::var("UNOONE_TEST_GGUF_SHA256").unwrap();
-        let models = register_user_models(vault, &model).unwrap();
+        let vision = std::env::var("UNOONE_TEST_VISION_SHA256").ok();
+        let models = if std::env::var_os("UNOONE_TEST_COPY").is_some() {
+            gemma::import_ggufs(&root, &model, u64::MAX, &|| Ok(())).unwrap()
+        } else {
+            register_user_models(vault, &model).unwrap()
+        };
         assert_eq!(models.len(), 1);
         let config = ModelConfig {
             model_path: models[0].path.clone(),
+            mmproj_path: vision
+                .as_ref()
+                .map(|_| models[0].mmproj_path.clone().expect("matching vision file")),
             gpu_layers: 0,
             threads: 4,
             ..Default::default()
         };
+        if let Some(pin) = &vision {
+            crate::llama::verify_test_pair(vault, &config, &digest, pin);
+        }
         let manager = ModelManager::new();
         let port = manager
             .start_server(
@@ -264,10 +275,50 @@ mod tests {
                 "temperature":0, "max_tokens":512, "stream":false,
                 "chat_template_kwargs":{"enable_thinking":false}, "reasoning_budget":0
             })).send().await.unwrap().error_for_status().unwrap().json().await.unwrap();
+        // A successful text request alone does not prove that the vision file works.
+        let colour = if vision.is_some() {
+            use base64::Engine;
+            let mut bytes = vec![];
+            {
+                let mut encoder = png::Encoder::new(&mut bytes, 96, 96);
+                encoder.set_color(png::ColorType::Rgb);
+                encoder.set_depth(png::BitDepth::Eight);
+                encoder
+                    .write_header()
+                    .unwrap()
+                    .write_image_data(&[0u8, 0, 255].repeat(96 * 96))
+                    .unwrap();
+            }
+            let data = base64::engine::general_purpose::STANDARD.encode(bytes);
+            let result: serde_json::Value = reqwest::Client::builder().no_proxy()
+                .timeout(Duration::from_secs(300)).build().unwrap()
+                .post(format!("http://127.0.0.1:{port}/v1/chat/completions"))
+                .bearer_auth(manager.loopback_api_key().unwrap())
+                .json(&serde_json::json!({
+                    "messages":[{"role":"user","content":[
+                        {"type":"image_url","image_url":{"url":format!("data:image/png;base64,{data}")}},
+                        {"type":"text","text":"What is the main color of this image? Reply with just the color in English."}
+                    ]}],
+                    "temperature":0,"max_tokens":256,"stream":false,
+                    "chat_template_kwargs":{"enable_thinking":false},"reasoning_budget":0
+                })).send().await.unwrap().error_for_status().unwrap().json().await.unwrap();
+            Some(
+                result["choices"][0]["message"]["content"]
+                    .as_str()
+                    .unwrap()
+                    .to_lowercase(),
+            )
+        } else {
+            None
+        };
         manager.stop_server().unwrap();
         drop(manager);
         fs::remove_dir_all(root).unwrap();
         let text = reply["choices"][0]["message"]["content"].as_str().unwrap();
         assert!(text.contains("42"), "expected 42, got {text:?}");
+        if let Some(answer) = colour {
+            assert!(answer.contains("blue"), "expected blue, got {answer:?}");
+            eprintln!("Verified arithmetic and vision with an admitted model pair");
+        }
     }
 }

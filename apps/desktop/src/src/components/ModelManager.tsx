@@ -229,6 +229,7 @@ export function ModelManager({ onBackToChat, setup }: {
   const [refreshingModels, setRefreshingModels] = useState(false);
   const [healthNotice, setHealthNotice] = useState<string | null>(null);
   const [userModelPath, setUserModelPath] = useState('');
+  const [copyToVault, setCopyToVault] = useState(true);
   const [userModelBusy, setUserModelBusy] = useState(false);
   const [userModelNote, setUserModelNote] = useState('');
   const selectionRef = useRef(selectedModelPath);
@@ -637,7 +638,7 @@ export function ModelManager({ onBackToChat, setup }: {
     setUserModelBusy(true);
     setUserModelNote('');
     try {
-      const added = await reviewIpc<ModelInfo[]>('register_user_model', { path });
+      const added = await reviewIpc<ModelInfo[]>('register_user_model', { path, copyToVault: Boolean(localInstall && copyToVault) });
       setUserModelNote(`Added ${added.length} model${added.length === 1 ? '' : 's'} to SmartDeploy.`);
       setUserModelPath('');
       await refreshModelInventory(added.find(chatSelectable));
@@ -1118,20 +1119,31 @@ export function ModelManager({ onBackToChat, setup }: {
           </summary>
           <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '8px', padding: '0 14px 12px' }}>
             <div className="settings-row-desc">
-              Choose any GGUF file or folder on this PC. SmartDeploy reads its metadata and checks hardware fit; the file stays where you keep it. Automatic startup is optional and requires a successful load.
+              Choose a GGUF file or a folder of models. SmartDeploy checks hardware fit. The original files stay in place. Automatic startup is optional and requires a successful load.
             </div>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {localInstall && <label style={{ flexBasis: '100%' }}>
+                <input type="checkbox" checked={copyToVault} disabled={userModelBusy}
+                  onChange={event => setCopyToVault(event.target.checked)} />
+                {' '}Copy models and vision files into Power’s private storage
+                <div className="settings-row-desc">{copyToVault
+                  ? 'Uses additional disk space. Model files are separate from encrypted notes. Keep Power open while copying.'
+                  : 'Link files in place. Keep the original folder available when you open Power.'}</div>
+              </label>}
               <input
                 aria-label="Local model path"
+                disabled={userModelBusy}
                 value={userModelPath}
                 onChange={event => setUserModelPath(event.target.value)}
                 placeholder="C:\Models\my-model.gguf or a folder"
                 style={{ minWidth: '280px', flex: 1 }}
               />
               <button type="button" className="btn btn-secondary btn-sm" disabled={userModelBusy || settingUp} onClick={() => void addUserModel()}>
-                {userModelBusy ? 'Adding…' : 'Add model'}
+                {userModelBusy ? (localInstall && copyToVault ? 'Copying and verifying…' : 'Adding…') : 'Add model'}
               </button>
             </div>
+            {userModelBusy && localInstall && copyToVault &&
+              <button type="button" className="btn btn-secondary" onClick={() => void reviewIpc('cancel_desktop_setup', {}).catch(e => setUserModelNote(String(e)))}>Cancel copy</button>}
             {userModelNote && <div role="status" style={{ fontSize: '12px' }}>{userModelNote}</div>}
           </div>
         </details>
@@ -1221,7 +1233,7 @@ export function ModelManager({ onBackToChat, setup }: {
             <div>
               <div className="settings-row-label">Vision projector</div>
               <div className="settings-row-desc">
-                Select a projector from this model folder, or use text-only. A candidate is not proof of compatibility; RC09 pins its digest for the load attempt and the runtime must accept the pair.
+                Select a projector from this model folder, or use text-only. A candidate is not proof of compatibility; Power pins its digest for the load attempt and the runtime must accept the pair.
               </div>
             </div>
             <select

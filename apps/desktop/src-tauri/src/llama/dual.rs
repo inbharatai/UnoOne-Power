@@ -819,7 +819,7 @@ impl Transition<'_> {
             {
                 return Err("Role preflight failed".into());
             }
-            verify_projection_hash(c, root, None, &cancel)?;
+            verify_projection_hash(Some(m), c, root, None, &cancel)?;
         }
         resident.verified_port(root).await?;
         let startup = app.state::<crate::startup::StartupCoordinator>();

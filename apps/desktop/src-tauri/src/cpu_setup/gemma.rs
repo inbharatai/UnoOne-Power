@@ -393,6 +393,197 @@ fn add(
     .ok_or_else(|| "Model registration failed".to_string())
 }
 
+// Import only selected GGUF weights and their discovered vision candidates.
+// The installation directory is private. Model bytes are ordinary GGUF files,
+// separate from encrypted vault records. Never remove or modify the originals.
+pub(crate) fn import_ggufs(
+    root: &Path,
+    input: &str,
+    free: u64,
+    check: &impl Fn() -> Result<(), String>,
+) -> Result<Vec<ModelInfo>, String> {
+    use std::collections::BTreeSet;
+    use std::path::PathBuf;
+    let vault = root.to_str().ok_or("Invalid installation path")?;
+    check()?;
+    disk::private_owner(root)?;
+    let parent = root.join("SmartDeploy");
+    disk::private_dir(&parent)?;
+    let weights = crate::llama::selected_user_weights(input)?;
+    let mut paths = BTreeSet::new();
+    for weight in &weights {
+        check()?;
+        disk::checked_path(weight)?;
+        let info = crate::llama::user_model_info(weight).ok_or("Unreadable model metadata")?;
+        paths.insert(weight.clone());
+        for candidate in info.mmproj_candidates {
+            let path = PathBuf::from(candidate);
+            if path.parent() != weight.parent() {
+                return Err("Projector outside the selected folder".into());
+            }
+            paths.insert(path);
+        }
+    }
+    let mut needed = GIB;
+    let mut sources = vec![];
+    for path in paths {
+        disk::checked_path(&path)?;
+        crate::provisioning::safe_regular_file(&path)?;
+        crate::gguf_meta::read_metadata(&path)
+            .map_err(|_| "Cannot read the selected GGUF. Choose a complete model.")?;
+        let len = fs::metadata(&path).map_err(|_| "Model unavailable")?.len();
+        needed = needed.checked_add(len).ok_or("Model folder too large")?;
+        sources.push((path, len));
+    }
+    if weights
+        .iter()
+        .all(|p| p.starts_with(fs::canonicalize(&parent).unwrap_or_else(|_| parent.clone())))
+    {
+        check()?;
+        return register_user_models(vault, input);
+    }
+    // Reuse the normal SmartDeploy location for an exact catalog pair.
+    let catalog = OPTIONS.iter().find(|spec| {
+        weights.len() == 1
+            && sources.len() == 2
+            && [&spec.model, &spec.vision].iter().all(|f| {
+                sources.iter().any(|(p, n)| {
+                    p.file_name().and_then(|v| v.to_str()) == Some(f.file) && *n == f.len
+                })
+            })
+    });
+    if let Some(spec) = catalog {
+        if disk::present(&parent.join(spec.id)) {
+            // The normal installer re-verifies both existing files, without a download.
+            return add(root, spec, check, &mut |_| check()).map(|model| vec![model]);
+        }
+    }
+    if needed > free {
+        return Err(
+            "Insufficient space to copy. Free space or uncheck Copy to use the original files."
+                .into(),
+        );
+    }
+    let stage = tempfile::Builder::new()
+        .prefix(".import-")
+        .tempdir_in(&parent)
+        .map_err(|_| "Cannot create a private model folder")?;
+    // New Windows directories otherwise keep inherited ACLs. Apply the same
+    // owner-only policy as downloaded pairs before writing any model bytes.
+    disk::restrict_new_subdir(stage.path())?;
+    let mut group = Sha256::new();
+    let mut verified = vec![];
+    for (path, len) in sources {
+        check()?;
+        let name = path
+            .file_name()
+            .and_then(|v| v.to_str())
+            .ok_or("Invalid GGUF name")?;
+        let dest = stage.path().join(name);
+        let mut out = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&dest)
+            .map_err(|_| "Cannot create the model copy")?;
+        let mut hash = Sha256::new();
+        let mut left = len;
+        stream(
+            fs::File::open(&path).map_err(|_| "Cannot open model")?,
+            &mut out,
+            &mut hash,
+            &mut left,
+            &mut |_| check(),
+        )?;
+        out.sync_all()
+            .map_err(|_| "Could not finish saving the model")?;
+        drop(out);
+        let digest = hex::encode(hash.finalize());
+        if left != 0 {
+            return Err("Incomplete model copy".into());
+        }
+        if let Some(spec) = catalog {
+            let expected = if name == spec.model.file {
+                spec.model.sha
+            } else {
+                spec.vision.sha
+            };
+            if digest != expected {
+                return Err(
+                    "The Gemma files do not match the verified release. Check the source.".into(),
+                );
+            }
+        }
+        group.update(name.as_bytes());
+        group.update([0]);
+        group.update(digest.as_bytes());
+        verified.push((name.to_owned(), len, digest));
+    }
+    let dir = catalog
+        .map(|s| s.id.to_string())
+        .unwrap_or_else(|| format!("import-{}", hex::encode(group.finalize())));
+    let target = parent.join(dir);
+    disk::checked_path(&target)?;
+    let existing = disk::present(&target);
+    if existing {
+        disk::private_owner(&target)?;
+    }
+    let folder = if existing {
+        target.as_path()
+    } else {
+        stage.path()
+    };
+    for (name, len, digest) in verified {
+        let path = folder.join(name);
+        crate::provisioning::safe_regular_file(&path)?;
+        let mut reread = Sha256::new();
+        let mut remaining = len;
+        stream(
+            fs::File::open(path).map_err(|_| "Missing model copy")?,
+            std::io::sink(),
+            &mut reread,
+            &mut remaining,
+            &mut |_| check(),
+        )?;
+        if remaining != 0 || hex::encode(reread.finalize()) != digest {
+            return Err("Stored GGUF failed verification. No files replaced.".into());
+        }
+    }
+    check()?;
+    if !existing {
+        fs::rename(stage.path(), &target).map_err(|_| "Could not activate model copy")?;
+        let _ = stage.keep();
+    }
+    check()?;
+    disk::private_owner(&target)?;
+    register_user_models(vault, target.to_str().ok_or("Invalid model folder")?)
+}
+
+pub(crate) async fn import_selected(
+    app: &tauri::AppHandle,
+    window: &tauri::WebviewWindow,
+    path: String,
+) -> Result<Vec<ModelInfo>, String> {
+    let (root, current) = session(app, window)?;
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return Err("Setup is already running.".into());
+    }
+    let transfer = Transfer;
+    CANCEL.store(false, Ordering::SeqCst);
+    let free = scan(&root).await.free;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = transfer;
+        import_ggufs(&root, &path, free, &|| {
+            current()?;
+            if CANCEL.load(Ordering::SeqCst) {
+                return Err("Model copy cancelled.".into());
+            }
+            Ok(())
+        })
+    })
+    .await
+    .map_err(|_| "Model import interrupted".to_string())?
+}
+
 #[tauri::command]
 pub async fn install_desktop_models(
     app: tauri::AppHandle,

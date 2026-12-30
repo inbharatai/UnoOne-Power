@@ -19,15 +19,18 @@ fn valid_digest(value: &str) -> bool {
 }
 
 fn checked_path(root: &str, path: &str) -> Result<PathBuf, String> {
-    let root = std::fs::canonicalize(root).map_err(|_| "Local model root unavailable")?;
+    let install = std::fs::canonicalize(root).map_err(|_| "Local model root unavailable")?;
     let path = std::fs::canonicalize(path).map_err(|_| "Startup model file unavailable")?;
     if !path.is_file()
-        || !["MODELS/DESKTOP", "MODELS/MOBILE"].iter().any(|dir| {
-            std::fs::canonicalize(root.join(dir))
-                .is_ok_and(|base| base.starts_with(&root) && path.starts_with(base))
-        })
+        || (!is_registered_weight(root, &path)
+            && !["MODELS/DESKTOP", "MODELS/MOBILE"].iter().any(|dir| {
+                std::fs::canonicalize(install.join(dir))
+                    .is_ok_and(|base| base.starts_with(&install) && path.starts_with(base))
+            }))
     {
-        return Err("Startup models must stay inside this installation".into());
+        return Err(
+            "Register this model in the current installation before enabling startup.".into(),
+        );
     }
     Ok(path)
 }
@@ -52,12 +55,13 @@ impl ApprovedModel {
         digest: &str,
         projector_digest: Option<&str>,
     ) -> Result<Self, String> {
+        if !model.user_provided || !unlisted_paths_equal(&model.path, &config.model_path) {
+            return Err("Only the selected running user model can be remembered.".into());
+        }
         let path = checked_path(root, &model.path)?;
         let projector = match (&config.mmproj_path, projector_digest) {
             (Some(file), Some(digest)) if valid_digest(digest) => {
-                if checked_path(root, file)?.parent() != path.parent() {
-                    return Err("Startup projector must stay beside the model".into());
-                }
+                checked_user_projector(model, &path, file)?;
                 Some((file.clone(), digest.into()))
             }
             (None, None) => None,
@@ -90,9 +94,9 @@ impl ApprovedModel {
         file.expected_sha256 = Some(self.model_sha256.clone());
         file.expected_mmproj_sha256 = match (&self.projector, &file.mmproj_path) {
             (Some((expected, digest)), Some(selected)) if valid_digest(digest) => {
-                let expected = checked_path(root, expected)?;
-                if expected.parent() != model_path.parent()
-                    || checked_path(root, &selected.to_string_lossy())? != expected
+                let expected = checked_user_projector(model, &model_path, expected)?;
+                if checked_user_projector(model, &model_path, &selected.to_string_lossy())?
+                    != expected
                 {
                     return Err("Approved startup projector changed".into());
                 }

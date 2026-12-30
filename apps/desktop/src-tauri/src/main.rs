@@ -6864,14 +6864,22 @@ async fn chat_delete_thread(
     .map_err(|e| format!("Chat delete worker failed: {}", e))?
 }
 /// Register a user-selected GGUF file or folder for SmartDeploy discovery.
-/// The file stays where the user keeps it; only its path is remembered.
+/// Local installs offer a private copy. Linked models keep their original paths.
 #[tauri::command]
 async fn register_user_model(
+    app: tauri::AppHandle,
     window: tauri::WebviewWindow,
     state: tauri::State<'_, DesktopVaultState>,
     path: String,
+    copy_to_vault: Option<bool>,
 ) -> Result<Vec<llama::ModelInfo>, String> {
     require_main(&window)?;
+    if copy_to_vault == Some(true) {
+        return cpu_setup::gemma::import_selected(&app, &window, path).await;
+    }
+    if !state.is_unlocked_mirror() {
+        return Err("Unlock the vault to add a model.".to_string());
+    }
     let vault_root = state
         .vault_root
         .lock()

@@ -239,6 +239,7 @@ async fn measure(
         return None;
     }
     verify_projection_hash(
+        Some(&target.model),
         &config,
         root,
         target.file.expected_mmproj_sha256.as_deref(),

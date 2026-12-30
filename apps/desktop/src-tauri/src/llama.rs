@@ -5181,11 +5181,11 @@ mod tests {
         };
         let cancel = inbharat_harness_core::CancellationToken::new();
         assert!(
-            verify_projection_hash(&config, root.path().to_str().unwrap(), None, &cancel).is_ok()
+            verify_projection_hash(None, &config, root.path().to_str().unwrap(), None, &cancel).is_ok()
         );
         std::fs::write(&path, b"tampered projector").unwrap();
         assert!(
-            verify_projection_hash(&config, root.path().to_str().unwrap(), None, &cancel)
+            verify_projection_hash(None, &config, root.path().to_str().unwrap(), None, &cancel)
                 .unwrap_err()
                 .contains("digest")
         );
@@ -5204,6 +5204,7 @@ mod tests {
         let cancel = inbharat_harness_core::CancellationToken::new();
 
         assert!(verify_projection_hash(
+            None,
             &config,
             root.path().to_str().unwrap(),
             Some(&digest),
@@ -5213,6 +5214,7 @@ mod tests {
 
         std::fs::write(&path, b"changed after local pin").unwrap();
         assert!(verify_projection_hash(
+            None,
             &config,
             root.path().to_str().unwrap(),
             Some(&digest),
@@ -5868,7 +5870,7 @@ fn write_user_model_registry(vault_root: &str, paths: &[String]) -> Result<(), S
         .map_err(|e| format!("Could not save user model list: {e}"))
 }
 
-fn user_model_info(path: &std::path::Path) -> Option<ModelInfo> {
+pub(crate) fn user_model_info(path: &std::path::Path) -> Option<ModelInfo> {
     if !path.is_file() {
         return None;
     }
@@ -5984,7 +5986,7 @@ fn discover_registered_models(
 /// Register one GGUF file or every immediate GGUF file in a folder as a
 /// user-selected local model. The file stays where the user keeps it; the
 /// registry only remembers the path so SmartDeploy can discover it.
-pub fn register_user_models(vault_root: &str, input: &str) -> Result<Vec<ModelInfo>, String> {
+pub(crate) fn selected_user_weights(input: &str) -> Result<Vec<PathBuf>, String> {
     let input = input.trim();
     if input.is_empty() {
         return Err("Enter a GGUF file or folder path.".to_owned());
@@ -6021,6 +6023,11 @@ pub fn register_user_models(vault_root: &str, input: &str) -> Result<Vec<ModelIn
     if candidates.is_empty() {
         return Err("No loadable GGUF model file was found at that path.".to_owned());
     }
+    Ok(candidates)
+}
+
+pub fn register_user_models(vault_root: &str, input: &str) -> Result<Vec<ModelInfo>, String> {
+    let candidates = selected_user_weights(input)?;
     let mut registry = read_user_model_registry(vault_root);
     let mut added = Vec::new();
     for path in candidates {
@@ -6430,6 +6437,36 @@ fn local_model_files(vault_root: &str) -> Vec<(ModelInfo, crate::provisioning::L
         .collect()
 }
 
+// Only explicit, canonical registrations in the current installation can
+// extend user-model admission beyond its own MODELS folders. Registration
+// authorizes this file, never the folder or a redirected target.
+fn is_registered_weight(root: &str, canonical: &Path) -> bool {
+    canonical.is_file()
+        && read_user_model_registry(root)
+            .iter()
+            .any(|entry| Path::new(entry) == canonical)
+}
+
+fn checked_user_projector(
+    model: &ModelInfo,
+    weight: &Path,
+    selected: &str,
+) -> Result<PathBuf, String> {
+    if !model.user_provided || !model.mmproj_candidates.iter().any(|candidate| {
+        unlisted_paths_equal(candidate, selected)
+    }) {
+        return Err("Select a discovered projector beside the registered model.".into());
+    }
+    let projection = std::fs::canonicalize(selected)
+        .map_err(|_| "The selected vision projector is unavailable.")?;
+    if !projection.is_file() || projection.parent() != weight.parent()
+        || !unlisted_paths_equal(&projection.to_string_lossy(), selected)
+    {
+        return Err("The projector must stay beside its registered model.".into());
+    }
+    Ok(projection)
+}
+
 fn bind_user_projector_candidate(
     model: &ModelInfo,
     file: &mut crate::provisioning::LocalModelFile,
@@ -6501,9 +6538,7 @@ async fn pin_local_unlisted_model(
             windows_path_is_within(&allowed.to_string_lossy(), &candidate.to_string_lossy())
         })
     };
-    let registered = read_user_model_registry(vault_root)
-        .iter()
-        .any(|existing| unlisted_paths_equal(existing, &path.to_string_lossy()));
+    let registered = is_registered_weight(vault_root, &path);
     if !inside_model_root(&path) && !registered {
         return Err("Unlisted models must be inside the selected root's MODELS/DESKTOP or MODELS/MOBILE folders, or registered with Add a local model".to_owned());
     }
@@ -6564,6 +6599,20 @@ fn admitted_digest_matches(expected: Option<&str>, actual: Option<&str>) -> bool
 }
 
 #[cfg(test)]
+pub(crate) fn verify_test_pair(vault: &str, config: &ModelConfig, weight: &str, vision: &str) {
+    let model = manager_model_for_config(vault, config).unwrap();
+    let (_, mut file) = local_model_files(vault).into_iter()
+        .find(|(m, _)| m.path == model.path).unwrap();
+    bind_user_projector_candidate(&model, &mut file, config.mmproj_path.as_deref()).unwrap();
+    let approved = owner_startup::ApprovedModel::for_launch(
+        vault, &model, config, weight, Some(vision),
+    ).unwrap();
+    let restored = approved.apply_pins(vault, &model, file).unwrap();
+    verify_projection_hash(Some(&model), config, vault, restored.expected_mmproj_sha256.as_deref(),
+        &inbharat_harness_core::CancellationToken::new()).unwrap();
+}
+
+#[cfg(test)]
 mod local_model_identity_tests {
     use super::*;
 
@@ -6588,6 +6637,112 @@ mod local_model_identity_tests {
             bytes.extend_from_slice(&pooling.to_le_bytes());
         }
         std::fs::write(path, bytes).unwrap();
+    }
+
+    #[tokio::test]
+    async fn registered_pair_survives_admission_and_startup_but_not_tampering() {
+        let temp = tempfile::tempdir_in(crate::local_install::test_temp_root()).unwrap();
+        let root = temp.path().join("power");
+        let folder = temp.path().join("external folder");
+        std::fs::create_dir(&root).unwrap();
+        std::fs::create_dir(&folder).unwrap();
+        let vault = root.to_str().unwrap();
+        let weight = folder.join("chat.gguf");
+        let projector = folder.join("mmproj.gguf");
+        write_test_gguf(&weight, "llama", None);
+        write_test_gguf(&projector, "clip", None);
+        let model = register_user_models(vault, weight.to_str().unwrap()).unwrap().remove(0);
+        let config = ModelConfig {
+            model_path: model.path.clone(),
+            mmproj_path: model.mmproj_path.clone(),
+            ..Default::default()
+        };
+        let selected = config.mmproj_path.as_deref().unwrap();
+        let mut file = crate::provisioning::LocalModelFile {
+            id: model.name.clone(),
+            path: PathBuf::from(&model.path),
+            expected_sha256: None,
+            mmproj_path: None,
+            expected_mmproj_sha256: None,
+            user_provided: true,
+        };
+        bind_user_projector_candidate(&model, &mut file, Some(selected)).unwrap();
+        let pinned = pin_local_unlisted_model(vault, &model, &file).await.unwrap();
+        let digest = pinned.expected_mmproj_sha256.as_deref();
+        let cancel = inbharat_harness_core::CancellationToken::new();
+        let verify = |m: &ModelInfo, c: &ModelConfig| {
+            verify_projection_hash(Some(m), c, vault, digest, &cancel)
+        };
+        verify(&model, &config).unwrap();
+        assert!(verify_projection_hash(Some(&model), &config, vault, None, &cancel).is_err());
+        let mut managed = model.clone();
+        managed.user_provided = false;
+        assert!(verify(&managed, &config).is_err());
+        let approved = owner_startup::ApprovedModel::for_launch(
+            vault, &model, &config, pinned.expected_sha256.as_deref().unwrap(), digest,
+        ).unwrap();
+        let restored = approved.apply_pins(vault, &model, file.clone()).unwrap();
+        assert_eq!(restored.expected_mmproj_sha256.as_deref(), digest);
+        let other = temp.path().join("mmproj.gguf");
+        std::fs::copy(&projector, &other).unwrap();
+        let mut bad = config.clone();
+        bad.mmproj_path = Some(other.to_string_lossy().into_owned());
+        let mut substituted = model.clone();
+        substituted.mmproj_candidates.push(bad.mmproj_path.clone().unwrap());
+        assert!(verify(&substituted, &bad).is_err());
+        std::fs::write(&projector, b"changed").unwrap();
+        assert!(verify(&model, &config).unwrap_err().contains("digest"));
+        std::fs::copy(&other, &projector).unwrap();
+        write_user_model_registry(vault, &[]).unwrap();
+        assert!(verify(&model, &config).is_err());
+        assert!(approved.apply_pins(vault, &model, file).is_err());
+    }
+
+    #[test]
+    fn private_copy_handles_cancellation_space_and_reopening() {
+        let temp = tempfile::tempdir_in(crate::local_install::test_temp_root()).unwrap();
+        let root = temp.path().join("private");
+        crate::local_install::claim_private_dir(&root).unwrap();
+        let folder = temp.path().join("my files");
+        std::fs::create_dir(&folder).unwrap();
+        let path = folder.join("chat.gguf");
+        let projector = folder.join("mmproj.gguf");
+        write_test_gguf(&path, "llama", None);
+        write_test_gguf(&projector, "clip", None);
+        std::fs::write(folder.join("private.txt"), b"do not copy").unwrap();
+        let input = path.to_str().unwrap();
+        let vault = root.to_str().unwrap();
+        use crate::cpu_setup::gemma::import_ggufs;
+        assert!(import_ggufs(&root, input, 0, &|| Ok(())).err().unwrap().contains("space"));
+        let calls = std::cell::Cell::new(0);
+        let cancelled = import_ggufs(&root, input, u64::MAX, &|| {
+            calls.set(calls.get()+1);
+            if calls.get() >= 4 {Err("locked".into())} else {Ok(())}
+        });
+        assert_eq!(cancelled.err().unwrap(), "locked");
+        assert!(read_user_model_registry(vault).is_empty());
+        assert_eq!(std::fs::read_dir(root.join("SmartDeploy")).unwrap().count(), 0);
+        let model = import_ggufs(&root, input, u64::MAX, &|| Ok(())).unwrap().remove(0);
+        let path2 = PathBuf::from(&model.path);
+        assert!(path2.starts_with(std::fs::canonicalize(&root).unwrap()));
+        crate::local_install::private_owner(path2.parent().unwrap()).unwrap();
+        assert!(!path2.parent().unwrap().join("private.txt").exists());
+        assert_eq!(std::fs::read(&path2).unwrap(), std::fs::read(&path).unwrap());
+        let second = import_ggufs(&root, folder.to_str().unwrap(), u64::MAX, &|| Ok(())).unwrap();
+        assert_eq!(second[0].path, model.path);
+        assert_eq!(read_user_model_registry(vault).len(), 1);
+        std::fs::remove_file(&path).unwrap();
+        std::fs::remove_file(&projector).unwrap();
+        let config = ModelConfig {
+            model_path: model.path.clone(),
+            mmproj_path: model.mmproj_path.clone(),
+            ..Default::default()
+        };
+        let digest = ModelManager::sha256_file_runtime(&path2).unwrap();
+        let vision = ModelManager::sha256_file_runtime(Path::new(config.mmproj_path.as_ref().unwrap())).unwrap();
+        owner_startup::ApprovedModel::for_launch(vault, &model, &config, &digest, Some(&vision)).unwrap();
+        verify_projection_hash(Some(&model), &config, vault, Some(&vision),
+            &inbharat_harness_core::CancellationToken::new()).unwrap();
     }
 
     #[test]
@@ -8199,6 +8354,7 @@ pub fn get_start_report(
 
 /// D1: Start llama-server on a free port, verify its identity, and store it in state.
 fn verify_projection_hash(
+    declared: Option<&ModelInfo>,
     config: &ModelConfig,
     vault_root: &str,
     pinned_sha256: Option<&str>,
@@ -8211,7 +8367,20 @@ fn verify_projection_hash(
     let canonical =
         std::fs::canonicalize(path).map_err(|e| format!("Projection artifact is missing: {e}"))?;
     if !canonical.starts_with(&root) {
-        return Err("Projection artifact escapes the UnoOne vault".to_owned());
+        // Only an admitted, registered user pair may live outside this vault.
+        // Managed models still require vault containment. Never accept just a
+        // directory match, a manifest entry or a renderer-supplied path.
+        let model = declared
+            .filter(|model| model.user_provided && pinned_sha256.is_some())
+            .ok_or("External vision files require a verified user model.")?;
+        let weight = std::fs::canonicalize(&model.path)
+            .map_err(|_| "Registered model no longer available.")?;
+        if !is_registered_weight(vault_root, &weight)
+            || !unlisted_paths_equal(&model.path, &config.model_path)
+            || checked_user_projector(model, &weight, path)? != canonical
+        {
+            return Err("Select the matching vision file beside the registered model.".into());
+        }
     }
     let expected = pinned_sha256
         .map(str::to_owned)
@@ -9035,6 +9204,7 @@ async fn start_model_server_in_epoch(
     // Cached text weights may boot before the full sweep, but the vision
     // projector still comes from the drive. Verify its own bytes before use.
     verify_projection_hash(
+        Some(&declared),
         &config,
         &vault_root,
         local_projector_sha256.as_deref(),

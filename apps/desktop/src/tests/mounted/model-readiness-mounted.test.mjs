@@ -22,7 +22,7 @@ test('refresh lists a newly dropped user GGUF and explains its safe load path', 
     list_models: () => customModelAdded ? [model('/one.gguf'), custom] : [model('/one.gguf')],
   });
   assert.ok(h.container.querySelector('[aria-label="Local model path"]'));
-  assert.match(h.text(), /Choose any GGUF file or folder on this PC/);
+  assert.match(h.text(), /Choose a GGUF file or a folder of models/);
   assert.doesNotMatch(h.text(), /custom-model/);
   customModelAdded = true;
   await h.click(h.button('Refresh models'));
@@ -483,4 +483,31 @@ test('SmartDeploy counts only the remaining download when resuming', async t => 
   await h.click(h.container.querySelector('input[aria-label="Gemma 4 E4B"]'));
   assert.match(h.text(), /Resume · 0.97 GB left/);
   assert.equal(h.button('Install 0.97 GB and load Gemma 4 E4B')?.disabled,false);
+});
+
+test('a local GGUF defaults to private copying and can be linked instead', async t => {
+  const h = await mount(t, {
+    detect_vault: () => ({ detected:true, storage_kind:'local', vault_root:'/existing/vault' }),
+    desktop_model_choices: () => pc,
+    get_model_setup_assessment: () => ({ catalog_state:'UNCONFIGURED', decisions:[], device:{backends:[]}, local_models:[] }),
+    register_user_model: () => { throw new Error('Synthetic import stopped'); },
+  }, () => React.createElement(ModelManager, { setup:'local' }));
+  const input = h.container.querySelector('[aria-label="Local model path"]');
+  const toggle = [...h.container.querySelectorAll('label')].find(label =>
+    label.textContent.includes('Copy models and vision files')).querySelector('input');
+  assert.ok(toggle.checked);
+  const path = '/my local models/model.gguf';
+  const win = input.ownerDocument.defaultView;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype,'value').set.call(input,path);
+    input.dispatchEvent(new win.Event('input',{bubbles:true}));
+  });
+  await h.click(h.button('Add model'));
+  assert.match(h.text(), /Synthetic import stopped/);
+  await h.click(toggle);
+  assert.equal(toggle.checked,false);
+  await h.click(h.button('Add model'));
+  assert.deepEqual(h.calls.filter(c=>c.command==='register_user_model').map(c=>c.args),
+    [{path,copyToVault:true},{path,copyToVault:false}]);
+  assert.ok(!h.calls.some(c=>c.command==='start_model_server'));
 });

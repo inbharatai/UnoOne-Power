@@ -100,8 +100,9 @@ inbharat-harness-core = { path = "../../../vendor/inbharat-harness/crates/core" 
 pai-harness-adapter = { path = "../../../packages/pai-harness-adapter" }
 tauri-plugin-notification = "2"
 
-[dev-dependencies]
 tempfile = "3"
+
+[dev-dependencies]
 mockito = "1"
 # Test-only model providers for end-to-end harness-run regression tests
 # (the production dependency stays feature-free).
