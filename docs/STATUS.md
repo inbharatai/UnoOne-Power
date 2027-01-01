@@ -1,6 +1,6 @@
 # What this beta covers
 
-The target is **Windows x64** with WebView2. This page distinguishes the default downloadable application from source modules that require further setup.
+The current download is **Windows Beta 3** (`v0.1.0-beta.3`) for **Windows x64** with WebView2. This page distinguishes the default downloadable application from source modules that require further setup.
 
 | Area | What you can try | Important limits |
 | --- | --- | --- |

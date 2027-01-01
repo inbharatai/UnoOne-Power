@@ -30,4 +30,4 @@ These are source counts. A command may still require permission, suitable hardwa
 4. If the model supports tools, request a new file in the same folder. Check the proposed destination and the resulting file. A refusal or a preview alone does not establish that the file was written.
 5. Repeat with a different model and compare the outcome. Use the [issue form](https://github.com/inbharatai/UnoOne-Power/issues/new?template=bug.yml) to report a reproducible difference with personal details removed.
 
-See [tested paths and limitations](STATUS.md) and [build instructions](BUILD.md).
+See [tested paths and limitations](STATUS.md), [privacy and network](PRIVACY.md), [vault backup](VAULT_BACKUP.md) and [build instructions](BUILD.md).
