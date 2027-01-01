@@ -9,6 +9,11 @@
   Bring your own GGUF model. Run AI locally. Keep your knowledge, skills and memory. Connect cloud intelligence when you choose.
 </p>
 
+> [!IMPORTANT]
+> **Source-available, not open source.** UnoOne Power is published under the [UnoOne Power Community License 1.0](LICENSE). You can read, study, test and contribute under those terms. Redistributing covered binaries, offering a hosted service, or rebranding covered material requires permission. See [NOTICE.md](NOTICE.md) for Apache 2.0 and other component licenses.
+>
+> **TODO (owner):** Explain in your own words why you chose this license.
+
 > [!WARNING]
 > **The Windows Beta 3 ZIP on GitHub is unsigned.** Microsoft Defender SmartScreen may show “Windows protected your PC” or block the app. Keep Windows protections enabled. Microsoft Store publisher verification is pending.
 >
@@ -22,6 +27,8 @@
   <a href="#smartcore">SmartCore</a> &nbsp;·&nbsp;
   <a href="#smartdeploy">SmartDeploy</a> &nbsp;·&nbsp;
   <a href="#smartbridge">SmartBridge</a> &nbsp;·&nbsp;
+  <a href="docs/PRIVACY.md">Privacy & network</a> &nbsp;·&nbsp;
+  <a href="docs/VAULT_BACKUP.md">Vault backup</a> &nbsp;·&nbsp;
   <a href="docs/CAPABILITIES.md">Architecture & tools</a> &nbsp;·&nbsp;
   <a href="docs/BUILD.md">Build from source</a>
 </p>
@@ -36,7 +43,7 @@
 It is designed around a simple distinction: **a model supplies intelligence; UnoOne manages your AI workspace, resources, memory and authority.** Switch to a different compatible model without discarding your saved conversations, knowledge or skills. Your workspace is not defined by one model vendor.
 
 > [!IMPORTANT]
-> **Public beta · Windows x64 · unsigned.** The downloadable app does not bundle model weights or credentials. SmartDeploy provisions a verified CPU runtime and either the recommended starter models or your own compatible local GGUF. GPU runtimes, training, managed search, speech and SmartVM require the relevant additional assets. See [tested capabilities and release limits](docs/STATUS.md).
+> **Windows Beta 3 · v0.1.0-beta.3 · Windows x64 · unsigned.** The downloadable app does not bundle model weights or credentials. SmartDeploy provisions a verified CPU runtime and either the recommended starter models or your own compatible local GGUF. GPU runtimes, training, managed search, speech and SmartVM require the relevant additional assets. See [tested capabilities and release limits](docs/STATUS.md). Local chat, vault storage and consent-gated CUDA QLoRA training are described in this README; the GGUF LoRA adapter is not shipped in the ZIP. Network use is listed in [Privacy and network](docs/PRIVACY.md).
 
 ![UnoOne Power chat workspace with local runtime status, prompt suggestions and attachment controls](docs/assets/chat.png)
 
@@ -72,19 +79,19 @@ See the private workspace, local models, hardware-aware execution, memory, conte
 > [!WARNING]
 > The GitHub ZIP is unsigned. SmartScreen may warn you or block Power. Keep Windows protections enabled. If the checksum differs or Windows blocks the app, stop and [get help](https://github.com/inbharatai/UnoOne-Power/issues/new/choose).
 
-**1. Install Power.** [Download the Windows x64 ZIP and SHA-256 checksum](https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.3), [verify the archive](docs/START.md), extract it and open `UnoOne-Power.exe`. Create your local vault. Microsoft Edge WebView2 is required.
+**1. Install Power.** [Download the Windows Beta 3 ZIP (`v0.1.0-beta.3`) and SHA-256 checksum](https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.3), [verify the archive](docs/START.md), extract it and open `UnoOne-Power.exe`. Create your local vault. Microsoft Edge WebView2 is required.
 
 **2. Choose your own local model or use the guided setup.**
 
 | Bring your own GGUF | Guided first-time setup |
 | --- | --- |
-| Open **Model → Local models**, expand **Already have a GGUF**, and install or verify the CPU runtime. Under **Available Models → Add a local model**, select a compatible chat GGUF or a folder. Copy the files into Power's private storage or link them in place. | Open **Set up a local model**. SmartDeploy checks your machine and offers verified downloads of Gemma 4 E4B (5.97 GB) or 12B (7.84 GB), including matching vision files. These are convenient starter choices, **not required models**. |
+| Open **Model → Local models**, expand **Already have a GGUF? Install or verify the CPU runtime separately**, and select **Install or verify CPU runtime**. Under **Available Models → Add a local model**, select a compatible chat GGUF or a folder, then choose **Add model**. Copy the files into Power's private storage or link them in place. | Open **Set up a local model**. SmartDeploy checks your machine and offers verified downloads of Gemma 4 E4B (5.97 GB) or 12B (7.84 GB), including matching vision files. These are convenient starter choices, **not required models**. |
 
-**3. Load and use the model.** Choose **Load Model** (or **Install and load** for the guided setup). Power checks the artifact and available resources before starting it. Select **Local**, ask a question and try working with a disposable test document.
+**3. Load and use the model.** Choose **Load Model**, or the SmartDeploy **Install … and load** button for the guided setup. Power checks the artifact and available resources before starting it. Select **Local**, ask a question and try working with a disposable test document.
 
-**4. Return to your work.** In **Memory → Conversations**, search a saved question or reply and reopen its conversation. On a trusted Windows account, you can separately opt in to **Unlock with Windows** and **Load and use at startup**.
+**4. Return to your work.** In **Memory → Conversations**, search a saved question or reply and reopen its conversation. On a trusted Windows account, you can separately opt in to **Unlock with Windows** and **Load and use at startup**. Back up the vault with **Lock → Create encrypted backup**, then **Back up and test password** if you need a restorable copy. See [vault backup and restore](docs/VAULT_BACKUP.md).
 
-[Full setup, import, offline installation and recovery guide](docs/START.md) · [Bring your own GGUF](docs/START.md#already-have-a-gguf-or-working-offline) · [Android companion](https://github.com/inbharatai/UnoOne-Mobile)
+[Full setup, import, offline installation and recovery guide](docs/START.md) · [Bring your own GGUF](docs/START.md#already-have-a-gguf-or-working-offline) · [Privacy and network](docs/PRIVACY.md) · [Vault backup](docs/VAULT_BACKUP.md) · [Android companion](https://github.com/inbharatai/UnoOne-Mobile)
 
 ## SmartDeploy
 
@@ -259,7 +266,7 @@ The [Harness innovation source](vendor/inbharat-harness/crates/core/src/innovati
 
 ![UnoOne architecture separating inference, authority, memory and learning](docs/assets/architecture/architecture.svg)
 
-The local vault uses authenticated encryption (AES-256-GCM for new records), Argon2id password-based key derivation and domain-separated keys. Model files are separate from encrypted vault records; use trusted local storage and protect backups.
+The local vault uses authenticated encryption (AES-256-GCM for new records), Argon2id password-based key derivation and domain-separated keys. Model files are separate from encrypted vault records; use trusted local storage and protect backups. Backup copies stay encrypted; restore requires a sealed backup made with **Back up and test password**. See [vault backup and restore](docs/VAULT_BACKUP.md) and [privacy and network](docs/PRIVACY.md).
 
 [Vault core](packages/vault-core) · [Privacy Guardian](packages/privacy-guardian) · [Capability contracts](packages/capability-contracts) · [Tool contracts](packages/tool-contracts)
 
@@ -297,6 +304,8 @@ Power uses **Rust and Tauri** for the native host and **React and TypeScript** f
 - [Build and test from source](docs/BUILD.md)
 - [Explore the architecture and tools](docs/CAPABILITIES.md)
 - [Read the installation and recovery guide](docs/START.md)
+- [Read the privacy and network statement](docs/PRIVACY.md)
+- [Read the vault backup and restore guide](docs/VAULT_BACKUP.md)
 - [Read the community contribution guide](CONTRIBUTING.md)
 - [Report a reproducible issue](https://github.com/inbharatai/UnoOne-Power/issues/new/choose) or [join Discussions](https://github.com/inbharatai/UnoOne-Power/discussions)
 - [Report security findings privately](SECURITY.md)
@@ -319,7 +328,9 @@ Testing a different PC? Share the Windows version, CPU/GPU, RAM range, model and
 
 ## License and attribution
 
-The [**UnoOne Power Community License 1.0**](LICENSE) covers the original community-licensed work. You can use it, study it, report bugs and contribute through attributed source forks under its terms. Redistributing covered binaries, offering a hosted service or rebranding covered material requires permission. See [NOTICE.md](NOTICE.md) for scope, existing [Apache 2.0](LICENSE-APACHE) rights and other component licenses. Model weights and upstream runtime components retain their separate terms.
+UnoOne Power is **source-available, not open source**. The [**UnoOne Power Community License 1.0**](LICENSE) covers the original community-licensed work. You can use it, study it, report bugs and contribute through attributed source forks under its terms. Redistributing covered binaries, offering a hosted service or rebranding covered material requires permission. See [NOTICE.md](NOTICE.md) for scope, existing [Apache 2.0](LICENSE-APACHE) rights and other component licenses. Model weights and upstream runtime components retain their separate terms.
+
+**TODO (owner):** Explain in your own words why you chose this license.
 
 <p align="center">
   <img src="brand/unoone-power.svg" width="46" alt="UnoOne purple eye mark"><br>

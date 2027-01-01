@@ -1,6 +1,8 @@
 # Local peer sync — v2 shared board plus preserved v1 review
 
-**Current:** explicit fingerprint-pinned, both-screen v2 identity adoption and active causal persona/task convergence are implemented. See [UNIFIED_SYNC_V2](../../docs/UNIFIED_SYNC_V2.md) for consent, archived v1 records, selection, conflicts, ownership, claims, ACK recovery and exact limits. TLS/crypto remain unchanged; no new v2 dependencies.
+**Current:** explicit fingerprint-pinned, both-screen v2 identity adoption and active causal persona/task convergence are implemented. The dedicated protocol file `docs/UNIFIED_SYNC_V2.md` is not in this repository. Consent, archived v1 records, selection, conflicts, ownership, claims, ACK recovery and limits are described in this README, in [`packages/personal-agent-runtime`](../personal-agent-runtime/README.md), and in the [PAI section of the root README](../../README.md#pai--portable-personal-ai). TLS/crypto remain unchanged; no new v2 dependencies.
+
+> **TODO (owner):** Add `docs/UNIFIED_SYNC_V2.md` if you still want a standalone protocol/migration contract, or confirm that these package READMEs are the intended reference.
 
 The following describes the **preserved legacy v1 review mode only**. Its statements that adoption/convergence are absent do not apply to v2. Existing v1 pairings are not automatically rebound or upgraded.
 

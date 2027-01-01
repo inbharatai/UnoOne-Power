@@ -16,7 +16,7 @@ node scripts/verify-frontend-embedded.mjs --dist apps/desktop/src/dist --exe tar
 .\target\release\unoone-power.exe
 ```
 
-Build the UI **before** Cargo. The production executable embeds the UI. Keep the default `custom-protocol` and `smartbridge` features. Never enable bypass, developer tools or qualification features in a distributed binary. For a new local model see [START.md](START.md). The CPU archive is pinned in [cpu_setup.rs](../apps/desktop/src-tauri/src/cpu_setup.rs). Managed download and embedding paths have independent trust requirements.
+Build the UI **before** Cargo. The production executable embeds the UI. Keep the default `custom-protocol` and `smartbridge` features. Never enable bypass, developer tools or qualification features in a distributed binary. For a new local model see [START.md](START.md). Privacy and network notes are in [PRIVACY.md](PRIVACY.md). Vault backup is in [VAULT_BACKUP.md](VAULT_BACKUP.md). The CPU archive is pinned in [cpu_setup.rs](../apps/desktop/src-tauri/src/cpu_setup.rs). Managed download and embedding paths have independent trust requirements.
 
 ## Test
 

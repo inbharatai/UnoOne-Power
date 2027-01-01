@@ -1,6 +1,8 @@
 # Personal agent runtime — explicit v2 shared ledger
 
-**Current:** `shared.rs` and Android `SharedLedger.kt` implement the opt-in v2 causal board, integrated with both active UIs and authenticated peer transport. [UNIFIED_SYNC_V2](../../docs/UNIFIED_SYNC_V2.md) is the current protocol/migration contract. Original v1 records remain unchanged; ordinary reads never adopt an identity. No execution authority is imported.
+**Current:** `shared.rs` and Android `SharedLedger.kt` implement the opt-in v2 causal board, integrated with both active UIs and authenticated peer transport. The dedicated protocol file `docs/UNIFIED_SYNC_V2.md` is not in this repository. The current protocol notes live in this README, in [`packages/local-peer-sync`](../local-peer-sync/README.md), and in the [PAI section of the root README](../../README.md#pai--portable-personal-ai). Original v1 records remain unchanged; ordinary reads never adopt an identity. No execution authority is imported.
+
+> **TODO (owner):** Add `docs/UNIFIED_SYNC_V2.md` if you still want a standalone protocol/migration contract, or confirm that these package READMEs are the intended reference.
 
 The following documents the **preserved v1 local lane**. Its future-sync limitations are superseded only after explicit both-screen v2 adoption; they remain accurate for unadopted v1 ledgers.
 
