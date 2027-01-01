@@ -1,5 +1,8 @@
 # Your first local answer
 
+> [!WARNING]
+> **The Windows Beta 3 ZIP on GitHub is unsigned.** Microsoft Defender SmartScreen may show “Windows protected your PC” or block the app. Keep Windows protections enabled. Verify the ZIP before extracting it. If the checksum differs or Windows blocks the app, stop and [get help](https://github.com/inbharatai/UnoOne-Power/issues/new/choose).
+
 [Download Windows x64](https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.3) · [Known limits](STATUS.md) · [Get help](https://github.com/inbharatai/UnoOne-Power/issues/new/choose)
 
 Use a current Windows x64 PC with [Microsoft Edge WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/). Free memory and disk requirements vary with your chosen model. Start with a small model, close memory-intensive applications and use a local folder that you control.
@@ -13,7 +16,7 @@ Get-FileHash -Algorithm SHA256 .\UnoOne-Power-0.1.0-beta.3-windows-x64.zip
 Get-Content .\SHA256SUMS.txt
 ```
 
-Compare all 64 characters for the ZIP, ignoring letter case. Discard a mismatch. A checksum checks the file against the published digest. This preview has no Windows publisher signature. Windows may show a warning. Follow your organization’s software policy and keep device protections enabled.
+Compare all 64 characters for the ZIP, ignoring letter case. Discard a mismatch. A match confirms that the ZIP matches the published file. It does not verify the publisher. Follow your organization’s software policy and keep device protections enabled.
 
 Choose **Extract All** and run **UnoOne-Power.exe** from the extracted directory. Create a local vault, choose a strong passphrase and store it securely. The application uses your Windows profile. You do not need a cloud key for local chat.
 
@@ -110,7 +113,7 @@ Open **Available Models → Add a local model**. Enter the complete path to your
 
 | Symptom | Check |
 | --- | --- |
-| No window | Confirm the full ZIP was extracted, WebView2 is available and your system allows unsigned programs. |
+| No window | Check that you extracted the full ZIP and that WebView2 is available. If Windows blocked Power, keep protections enabled and [get help](https://github.com/inbharatai/UnoOne-Power/issues/new/choose). |
 | Installer cannot download | Check connectivity or use the offline ZIP. Verify the file name and checksum. |
 | No model appears | Select the actual chat GGUF and refresh. Keep the file in place. |
 | A projector is rejected | Use the matching vision file beside the model. Re-add a moved pair from its new folder. For text chat only, choose **Text-only / no projector**. Never rename an unrelated file to force a match. |

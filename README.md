@@ -9,6 +9,11 @@
   Bring your own GGUF model. Run AI locally. Keep your knowledge, skills and memory. Connect cloud intelligence when you choose.
 </p>
 
+> [!WARNING]
+> **The Windows Beta 3 ZIP on GitHub is unsigned.** Microsoft Defender SmartScreen may show “Windows protected your PC” or block the app. Keep Windows protections enabled. Microsoft Store publisher verification is pending.
+>
+> [Check the ZIP’s SHA-256 checksum](docs/START.md) before extracting it. If the checksum differs or Windows blocks the app, stop and [get help](https://github.com/inbharatai/UnoOne-Power/issues/new/choose).
+
 <p align="center">
   <a href="https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.3"><strong>Download Power for Windows</strong></a> &nbsp;·&nbsp;
   <a href="docs/START.md">Quick start</a> &nbsp;·&nbsp;
@@ -64,7 +69,10 @@ See the private workspace, local models, hardware-aware execution, memory, conte
 
 ## Get started
 
-**1. Install Power.** [Download the Windows x64 ZIP and SHA-256 checksum](https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.3), [verify the archive](docs/START.md), extract it and open `UnoOne-Power.exe`. Create your local vault. WebView2 is required; keep Windows security protections enabled.
+> [!WARNING]
+> The GitHub ZIP is unsigned. SmartScreen may warn you or block Power. Keep Windows protections enabled. If the checksum differs or Windows blocks the app, stop and [get help](https://github.com/inbharatai/UnoOne-Power/issues/new/choose).
+
+**1. Install Power.** [Download the Windows x64 ZIP and SHA-256 checksum](https://github.com/inbharatai/UnoOne-Power/releases/tag/v0.1.0-beta.3), [verify the archive](docs/START.md), extract it and open `UnoOne-Power.exe`. Create your local vault. Microsoft Edge WebView2 is required.
 
 **2. Choose your own local model or use the guided setup.**
 
